@@ -9,6 +9,7 @@
 # VAIVIA_HOME (default /srv/vaivia) holds .env, compose.prod.yml,
 # docker-compose.yml, Caddyfile and supabase/migrations — CI copies them there.
 # FRONT_DOOR in .env picks the profile: caddy | tunnel | tunnel-quick.
+# COMPOSE_OVERLAY adds one more compose file (infra/compose.laptop.yml).
 # Non-zero on any failure; nothing rolls back on its own: rollback is
 # `deploy.sh <previous sha>` (docs/deploy.md).
 
@@ -67,9 +68,12 @@ else
   printf 'IMAGE_TAG=%s\n' "$TAG" >> "$ENV_FILE"
 fi
 
+# COMPOSE_OVERLAY: one more compose file on top, e.g. infra/compose.laptop.yml
+# (the laptop stage with the local Supabase; docs/deploy.md section 2).
 compose() {
   docker compose \
     -f "$COMPOSE_DIR/docker-compose.yml" -f "$COMPOSE_DIR/compose.prod.yml" \
+    ${COMPOSE_OVERLAY:+-f "$COMPOSE_OVERLAY"} \
     --env-file "$ENV_FILE" --profile "$DOOR" "$@"
 }
 

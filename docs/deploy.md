@@ -49,53 +49,76 @@ VAIVIA_HOME=. COMPOSE_DIR=infra VAIVIA_ENV_FILE=~/vaivia-local.env \
 curl -k https://localhost:8443/healthz             # {"status":"ok","database":"up","pack":"…"}
 ```
 
-`DATABASE_URL` must be the **hosted** Supabase: the backend encrypts every
-non-loopback Postgres connection (`backend/core/pg.py`), and the local Supabase
-speaks no TLS. For a check without chat history, leave it empty and run the
-compose command directly (deploy.sh requires it).
+`DATABASE_URL` is either the hosted Supabase or, with `infra/compose.laptop.yml`
+added, the local one by container name (section 2): the backend encrypts every
+Postgres connection except loopback and single-label Docker names
+(`backend/core/pg.py`), and the local Supabase speaks no TLS.
 
 Stop: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml --env-file ~/vaivia-local.env --profile caddy down`
 (the dev neo4j/postgis volumes are untouched).
 
-## 2. Laptop beta (public, no server)
+## 2. Laptop on vaivia.dev (public, no server)
 
-The whole app on the internet from this laptop: Pages for the frontend, a quick
-tunnel for the gateway, hosted Supabase for accounts. **Up only while the
+`vaivia.dev` from this laptop: Cloudflare Pages serves the frontend from
+`main`, the named tunnel `vaivia-laptop` carries `api.vaivia.dev` to the
+gateway and `auth.vaivia.dev` to the LOCAL Supabase Auth. **Up only while the
 laptop is on and awake.** Every request still goes through the gateway's
-sign-in, rate limits and daily cost caps — they are what protect the OpenAI bill.
+sign-in, rate limits and daily cost caps. Closed beta: signups are off, the
+owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
 
 ### Once
 
-1. **Supabase (hosted project)** — the D0 steps that were waiting for this:
-   - reset the database password (Project Settings → Database), letters and
-     digits only; turn on two-step login on the account;
-   - Authentication → URL Configuration: **Site URL** and **Redirect URLs** =
-     `https://<project>.pages.dev` (the confirm-email and reset links land there);
-   - note the project URL and the **anon** key (Project Settings → API).
-2. **Cloudflare**: a free account; then on this laptop
-   `npx wrangler login` and `npx wrangler pages project create <project> --production-branch main`.
-3. **Env file** `~/vaivia-beta.env` from `infra/prod.env.example`:
-   `FRONT_DOOR=tunnel-quick`, the hosted `DATABASE_URL` / `SUPABASE_URL` /
-   `SUPABASE_JWT_JWKS_URL`, a fresh `GATEWAY_SHARED_SECRET` (`openssl rand -hex 32`),
-   `ALLOWED_ORIGINS=https://<project>.pages.dev`, the dev Neo4j/PostGIS
-   passwords **and ports** (as in section 1), `PACK_HOST_DIR`, `DOCUMENTS_HOST_DIR`, `VAIVIA_ENV_FILE`, and the
-   three public values the publish needs:
-   `PAGES_PROJECT=<project>`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+1. **Local Supabase keys.** `config.toml` reads the JWT secret and both API
+   keys from the environment, because the built-in ones are public. They live
+   in `~/.vaivia/supabase.env` (`SUPABASE_AUTH_JWT_SECRET`,
+   `SUPABASE_AUTH_PUBLISHABLE_KEY` = `sb_publishable_…`,
+   `SUPABASE_AUTH_SECRET_KEY` = `sb_secret_…`), never in the repo.
+   `signing_keys.json` sits next to `config.toml` (gitignored); the gateway
+   trusts only those keys (JWKS).
+2. **Env file** `~/.vaivia/prod.env` from `infra/prod.env.example`:
+   `FRONT_DOOR=tunnel`, `CLOUDFLARE_TUNNEL_TOKEN`, a fresh
+   `GATEWAY_SHARED_SECRET`, `ALLOWED_ORIGINS=https://vaivia.dev`,
+   `DATABASE_URL=postgresql://postgres:postgres@supabase_db_vaivia:5432/postgres`,
+   `SUPABASE_URL=https://auth.vaivia.dev`, the dev Neo4j/PostGIS passwords
+   **and ports** (as in section 1), `OPENAI_API_KEY`, `PACK_HOST_DIR`,
+   `DOCUMENTS_HOST_DIR`, `VAIVIA_ENV_FILE`.
+3. **Tunnel public hostnames** (Zero Trust → Networks → Tunnels →
+   `vaivia-laptop` → Public hostname), in this order:
+   - `api.vaivia.dev` → `HTTP` `gateway:3001`
+   - `auth.vaivia.dev`, path `^/auth/v1/(token|user|logout|settings)$` →
+     `HTTP` `supabase_kong_vaivia:8000`. Everything else on that hostname,
+     `/auth/v1/admin/*` and `/rest/v1` included, falls through to the
+     tunnel's catch-all 404.
+4. **Pages variables** (`vaivia` → Settings → Variables, Production):
+   `NODE_VERSION=22`, `NEXT_PUBLIC_GATEWAY_URL=https://api.vaivia.dev`,
+   `NEXT_PUBLIC_SUPABASE_URL=https://auth.vaivia.dev`,
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the publishable key. Then retry the
+   latest deployment: the values are baked in at build time.
+5. **Testers:** Studio (`http://127.0.0.1:54323`) → Authentication → Add user,
+   with "Auto Confirm User"; send the password by hand.
 
 ### Each time
 
 ```bash
-export VAIVIA_ENV_FILE=~/vaivia-beta.env
-VAIVIA_HOME=. COMPOSE_DIR=infra infra/deploy.sh beta --build   # migrates hosted Supabase, starts everything
-infra/laptop-publish.sh                                         # Pages → the tunnel's current address
+cd infra && set -a && . ~/.vaivia/supabase.env && set +a && supabase start && cd ..
+VAIVIA_HOME=. COMPOSE_DIR=infra COMPOSE_OVERLAY=infra/compose.laptop.yml   VAIVIA_ENV_FILE=~/.vaivia/prod.env infra/deploy.sh laptop --build
 ```
 
-The quick tunnel's address changes **whenever its container restarts** (a
-reboot, Docker restarting). After any restart, run `infra/laptop-publish.sh`
-again — it reads the new address, rebuilds the frontend for it and publishes.
-The domain ends this: see section 5.
+Supabase must be up first: the overlay joins its Docker network
+(`supabase_network_vaivia`), and compose refuses to start without it. Start
+Supabase **with the env file loaded** every time, or it comes back on the
+public default keys.
 
-Stop being public: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml --env-file "$VAIVIA_ENV_FILE" --profile tunnel-quick stop tunnel-quick`.
+Stop being public: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml -f infra/compose.laptop.yml --env-file ~/.vaivia/prod.env --profile tunnel stop tunnel`.
+
+Checks after a change: `https://auth.vaivia.dev/auth/v1/admin/users` → 404;
+a sign-up from the site → "Signups not allowed"; Studio and Postgres
+(`54323`, `54322`) are not reachable from another device. The Supabase CLI
+publishes them on every interface, so keep Windows' firewall on for public
+networks.
+
+The quick-tunnel beta (`tunnel-quick`, `infra/laptop-publish.sh`, hosted
+Supabase) still works but is replaced by this section.
 
 ## 3. Server (later — Phase 9 D3/D4)
 

@@ -42,31 +42,30 @@ backups are not optional.
   leaves the machine's Docker networks. Dotted names, IPv4/IPv6 addresses and
   `host.docker.internal` still encrypt; unparseable still encrypts.
 - [ ] L2 `feat/laptop-on-domain` — local Supabase public config in
-  `infra/supabase/config.toml`: public URL and token issuer
-  `https://auth.vaivia.dev`, `site_url` and redirect URLs `https://vaivia.dev`,
-  public signups OFF (`enable_signup = false` in `[auth]` and `[auth.email]`):
-  the owner creates each tester in local Studio (`127.0.0.1:54323`,
-  Authentication → Add user, auto-confirm) and sends the password by hand;
-  resets are manual too. Tunnel ingress for the two hostnames, auth limited to
-  `/auth/v1/*`, and a Cloudflare rule BLOCKING `/auth/v1/admin/*` (the admin
-  API sits under the same path and answers anyone holding the service key);
-  confirm the local keys are not the stack's shared defaults. Env:
-  `ALLOWED_ORIGINS=https://vaivia.dev`, `SUPABASE_URL=https://auth.vaivia.dev`,
-  the gateway fetching its key list (JWKS) over the Docker network. Front end
-  built with `NEXT_PUBLIC_GATEWAY_URL=https://api.vaivia.dev`,
-  `NEXT_PUBLIC_SUPABASE_URL=https://auth.vaivia.dev`. The backend and gateway
-  join the external network `supabase_network_vaivia` and use
-  `DATABASE_URL=postgresql://postgres:<pw>@supabase_db_vaivia:5432/postgres`
-  (L1's single-label rule). `docs/deploy.md` gains
-  this as the laptop section (it replaces the quick-tunnel and hosted-Supabase
-  "laptop beta"). Done when a tester account created in Studio signs in from
-  another network, gets a streamed `/chat` answer token by token on
-  vaivia.dev, and `https://auth.vaivia.dev/auth/v1/admin/users` is refused.
+  `infra/supabase/config.toml`: token issuer `https://auth.vaivia.dev/auth/v1`,
+  `site_url` `https://vaivia.dev`, `[auth] enable_signup = false` (closed
+  beta: testers made in Studio, auto-confirm, password sent by hand).
+  *Found 2026-10-13:* the stack ran on the public default JWT secret and keys
+  (the default `sb_secret_…` read `/auth/v1/admin/users`); `config.toml` now
+  reads `jwt_secret`, `publishable_key`, `secret_key` from
+  `~/.vaivia/supabase.env`, and the old defaults are refused. `[auth.email]
+  enable_signup` stays true: in the CLI it also switches email sign-in off.
+  `infra/compose.laptop.yml` joins backend, gateway and tunnel to
+  `supabase_network_vaivia` (Postgres `supabase_db_vaivia`, JWKS and auth via
+  `supabase_kong_vaivia:8000`); `deploy.sh` takes it as `COMPOSE_OVERLAY`.
+  Tunnel: `auth.vaivia.dev` only for `^/auth/v1/(token|user|logout|settings)$`,
+  the rest 404s (an allow-list, so no separate admin block is needed).
+  Runbook: `docs/deploy.md` section 2. Done when a tester account created in
+  Studio signs in from another network, gets a streamed `/chat` answer token
+  by token on vaivia.dev, and `https://auth.vaivia.dev/auth/v1/admin/users`
+  is refused. Known limit: sign-in rate limits are per IP and every request
+  arrives from the tunnel, so all testers share them.
 - [ ] L3 `chore/laptop-backups` — `backup.sh` nightly while the laptop is on
   (`pg_dump` of `public` AND `auth`: here the accounts are ours, unlike hosted),
   plus the Neo4j dump; a copy off the laptop; one restore rehearsed.
   Go-live checks: `GATEWAY_DEV_NO_AUTH` absent, `/rest/v1` and Studio NOT
-  reachable from outside, a sign-in rate limit seen to trigger.
+  reachable from outside (the CLI publishes 54321-54323 on every interface:
+  the firewall must block them on public networks), a sign-in rate limit seen to trigger.
 - [ ] L4 `feat/auth-email` (when signup opens) — an email-sending service
   (SMTP; Resend or Brevo free tier) with vaivia.dev verified as sender
   (its DNS records in Cloudflare); `[auth.email.smtp]` in `config.toml`, the
