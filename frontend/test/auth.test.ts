@@ -14,6 +14,9 @@ describe('friendlyAuthError', () => {
     expect(friendlyAuthError('Password should be at least 6 characters')).toContain(
       '6 characters',
     );
+    expect(friendlyAuthError('Signups not allowed for this instance')).toContain(
+      'invite-only',
+    );
   });
 
   it('passes unknown messages through instead of flattening them', () => {
