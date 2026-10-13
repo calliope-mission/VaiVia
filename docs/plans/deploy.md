@@ -66,7 +66,7 @@ backups are not optional.
   is refused. Known limit: sign-in rate limits are per IP and every request
   arrives from the tunnel, so all testers share them.
   Found on the way: Pages bakes `NEXT_PUBLIC_*` in at build time, so a new
-  variable needs a retried deployment (a push alone does not happen); a typo
+  variable needs a retried deployment (saving it starts no build); a typo
   in the tunnel hostname (`auth.vavia.dev`) left auth.vaivia.dev without DNS.
   Open: add `signup` to the tunnel path so a sign-up attempt reaches Supabase's
   "Signups not allowed" (the frontend now says the beta is invite-only).
