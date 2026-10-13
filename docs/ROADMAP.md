@@ -41,7 +41,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/deploy.md` | active | L2b, make the PostGIS migration chain re-runnable so deploy.sh runs end to end; then L3 backups |
+| `plans/deploy.md` | active | L3, nightly backups of public and auth plus Neo4j, a copy off the laptop, one restore rehearsed |
 
 ### evals
 

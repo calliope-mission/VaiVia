@@ -70,7 +70,7 @@ Architecture (owner-ratified):
 - The route document is the product (`docs/route-document.md`). PostGIS holds the value; Neo4j, the API and the frontend only read the document. A field a reader needs goes into the document (`pipeline/schemas/route-document.schema.json`, versioned, licence and provenance inside).
 - The pack planner draws every route at ask time, A-to-B included (`shared/routes/`, `docs/route-design.md`). A route id comes from its geometry, never a sequence or `run_id`.
 Pipeline (details in `pipeline/docs/metadata-rules.md`):
-- Migrations are `pipeline/sql/v2/NNNN_*.sql`: add a file, never edit an applied one. Views are `DROP VIEW IF EXISTS` + `CREATE VIEW`, never `CREATE OR REPLACE` (except `qa.latest_run`).
+- Migrations are `pipeline/sql/v2/NNNN_*.sql`: add a file, never edit an applied one. `migrate.py` replays the whole chain in one transaction after dropping every view it creates, so a new view may stack on an older one. Views are `DROP VIEW IF EXISTS` + `CREATE VIEW`, never `CREATE OR REPLACE` (except `qa.latest_run`).
 - Look before repairing: detectors write `qa.finding`, repairs write `qa.fix` with before/after and honour `--dry-run`. Tolerances come from a measured distribution, never a guess.
 - Refresh the review bundle after every step that changes the store. Its `README.md` is generated; `review/REVIEW.md` is hand-written. Every styled field needs a `*_class`/`*_band` twin with a leading digit.
 - Pipeline tests are pure and never touch a database (CI has no PostGIS). Every curated row carries its `run_id`.
