@@ -41,7 +41,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/deploy.md` | active | L2, local Supabase on auth.vaivia.dev (keys checked, admin API blocked) and the stack on supabase_network_vaivia |
+| `plans/deploy.md` | active | L2b, make the PostGIS migration chain re-runnable so deploy.sh runs end to end; then L3 backups |
 
 ### evals
 

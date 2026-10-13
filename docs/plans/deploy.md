@@ -1,7 +1,7 @@
 ---
 status: active
 step: deploy
-next: L2, local Supabase on auth.vaivia.dev (keys checked, admin API blocked) and the stack on supabase_network_vaivia
+next: L2b, make the PostGIS migration chain re-runnable so deploy.sh runs end to end; then L3 backups
 ---
 
 # Phase 9 — Deploy (ratified 2026-08-28)
@@ -42,7 +42,11 @@ backups are not optional.
   as local, like loopback: public DNS names always carry a dot, so it never
   leaves the machine's Docker networks. Dotted names, IPv4/IPv6 addresses and
   `host.docker.internal` still encrypt; unparseable still encrypts.
-- [ ] L2 `feat/laptop-on-domain` — local Supabase public config in
+- [x] L2 `feat/laptop-on-domain` — done 2026-10-13: a Studio-made tester signed in
+  on vaivia.dev from a phone on mobile data and got routes; from outside,
+  `/auth/v1/admin/users` (even with the real secret key), signup, invite,
+  `/rest/v1` and path tricks all 404, `/chat` without a login is 401, CORS
+  allows only `https://vaivia.dev`. Local Supabase public config in
   `infra/supabase/config.toml`: token issuer `https://auth.vaivia.dev/auth/v1`,
   `site_url` `https://vaivia.dev`, `[auth] enable_signup = false` (closed
   beta: testers made in Studio, auto-confirm, password sent by hand).
@@ -61,6 +65,18 @@ backups are not optional.
   by token on vaivia.dev, and `https://auth.vaivia.dev/auth/v1/admin/users`
   is refused. Known limit: sign-in rate limits are per IP and every request
   arrives from the tunnel, so all testers share them.
+  Found on the way: Pages bakes `NEXT_PUBLIC_*` in at build time, so a new
+  variable needs a retried deployment (a push alone does not happen); a typo
+  in the tunnel hostname (`auth.vavia.dev`) left auth.vaivia.dev without DNS.
+  Open: add `signup` to the tunnel path so a sign-up attempt reaches Supabase's
+  "Signups not allowed" (the frontend now says the beta is invite-only).
+- [ ] L2b `fix/pipeline-migrations-rerun` — the PostGIS chain cannot be re-run
+  on a store at head: `0001`–`0003` `DROP VIEW qa.v_start`, which
+  `0010_drive_rail.sql`'s `qa.v_drive_start` depends on, so `migrate.py`
+  stops in `0001` (rolled back, nothing changed). `deploy.sh` runs it on every
+  deploy; the laptop deploy skipped it by hand (`compose up`) because the dev
+  store is already at head. Fix without editing applied files (e.g. the runner
+  skipping files already recorded, or a pre-step dropping dependent views).
 - [ ] L3 `chore/laptop-backups` — `backup.sh` nightly while the laptop is on
   (`pg_dump` of `public` AND `auth`: here the accounts are ours, unlike hosted),
   plus the Neo4j dump; a copy off the laptop; one restore rehearsed.
