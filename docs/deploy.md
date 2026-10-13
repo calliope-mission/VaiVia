@@ -70,12 +70,12 @@ owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
 
 1. **Local Supabase keys.** `config.toml` reads the JWT secret and both API
    keys from the environment, because the built-in ones are public. They live
-   in `~/.vaivia/supabase.env` (`SUPABASE_AUTH_JWT_SECRET`,
+   in `supabase.env` in the repo root (gitignored, kept out of images by `.dockerignore`) (`SUPABASE_AUTH_JWT_SECRET`,
    `SUPABASE_AUTH_PUBLISHABLE_KEY` = `sb_publishable_…`,
    `SUPABASE_AUTH_SECRET_KEY` = `sb_secret_…`), never in the repo.
    `signing_keys.json` sits next to `config.toml` (gitignored); the gateway
    trusts only those keys (JWKS).
-2. **Env file** `~/.vaivia/prod.env` from `infra/prod.env.example`:
+2. **Env file** `prod.env` in the repo root (gitignored) from `infra/prod.env.example`:
    `FRONT_DOOR=tunnel`, `CLOUDFLARE_TUNNEL_TOKEN`, a fresh
    `GATEWAY_SHARED_SECRET`, `ALLOWED_ORIGINS=https://vaivia.dev`,
    `DATABASE_URL=postgresql://postgres:postgres@supabase_db_vaivia:5432/postgres`,
@@ -100,16 +100,21 @@ owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
 ### Each time
 
 ```bash
-cd infra && set -a && . ~/.vaivia/supabase.env && set +a && supabase start && cd ..
-VAIVIA_HOME=. COMPOSE_DIR=infra COMPOSE_OVERLAY=infra/compose.laptop.yml   VAIVIA_ENV_FILE=~/.vaivia/prod.env infra/deploy.sh laptop --build
+# from the repo root
+set -a && . ./supabase.env && set +a && (cd infra && supabase start)
+VAIVIA_HOME=. COMPOSE_DIR=infra COMPOSE_OVERLAY=infra/compose.laptop.yml \
+  VAIVIA_ENV_FILE="$PWD/prod.env" infra/deploy.sh laptop --build
 ```
+
+`VAIVIA_ENV_FILE` must be an absolute path: compose resolves a relative
+`env_file` against `infra/`, not the repo root.
 
 Supabase must be up first: the overlay joins its Docker network
 (`supabase_network_vaivia`), and compose refuses to start without it. Start
 Supabase **with the env file loaded** every time, or it comes back on the
 public default keys.
 
-Stop being public: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml -f infra/compose.laptop.yml --env-file ~/.vaivia/prod.env --profile tunnel stop tunnel`.
+Stop being public: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml -f infra/compose.laptop.yml --env-file prod.env --profile tunnel stop tunnel`.
 
 Checks after a change: `https://auth.vaivia.dev/auth/v1/admin/users` → 404;
 a sign-up from the site → "Signups not allowed"; Studio and Postgres

@@ -175,7 +175,7 @@ jwt_expiry = 3600
 # address: the gateway checks iss against SUPABASE_URL + /auth/v1.
 jwt_issuer = "https://auth.vaivia.dev/auth/v1"
 # The stack's built-in secret and keys are the same on every install and are
-# public, so they are replaced. The values live in ~/.vaivia/supabase.env,
+# public, so they are replaced. The values live in supabase.env,
 # outside the repo; load it before `supabase start` (docs/deploy.md).
 jwt_secret = "env(SUPABASE_AUTH_JWT_SECRET)"
 publishable_key = "env(SUPABASE_AUTH_PUBLISHABLE_KEY)"

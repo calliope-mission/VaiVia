@@ -27,7 +27,8 @@ backups are not optional.
   `vaivia` builds `main`; the named tunnel `vaivia-laptop` exists with one
   public hostname, `api.vaivia.dev` → `http://gateway:3001` (`auth.vaivia.dev`
   waits for L2); the tunnel token and a production `GATEWAY_SHARED_SECRET` are
-  in `~/.vaivia/prod.env` (outside the repo, never committed). Email: none for
+  in `prod.env` in the repo root (gitignored, and kept out of images by
+  `.dockerignore`; never committed). Email: none for
   now — **closed beta**, accounts created by hand (L2); a real sender is L4.
 - [x] L0b (no branch) — done 2026-10-09: Pages `vaivia` builds `main` (root
   `frontend`, `npm run build`, output `out`, previews off); release v0.2.0
@@ -48,7 +49,7 @@ backups are not optional.
   *Found 2026-10-13:* the stack ran on the public default JWT secret and keys
   (the default `sb_secret_…` read `/auth/v1/admin/users`); `config.toml` now
   reads `jwt_secret`, `publishable_key`, `secret_key` from
-  `~/.vaivia/supabase.env`, and the old defaults are refused. `[auth.email]
+  `supabase.env` in the repo root (gitignored, kept out of images by `.dockerignore`), and the old defaults are refused. `[auth.email]
   enable_signup` stays true: in the CLI it also switches email sign-in off.
   `infra/compose.laptop.yml` joins backend, gateway and tunnel to
   `supabase_network_vaivia` (Postgres `supabase_db_vaivia`, JWKS and auth via
