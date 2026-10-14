@@ -41,7 +41,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/deploy.md` | active | L3, nightly backups of public and auth plus Neo4j, a copy off the laptop, one restore rehearsed |
+| `plans/deploy.md` | active | L3 go-live checks — GATEWAY_DEV_NO_AUTH absent, /rest/v1 and Studio not reachable from outside, a sign-in rate limit seen to trigger |
 
 ### evals
 

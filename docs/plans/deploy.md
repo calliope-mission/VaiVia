@@ -1,7 +1,7 @@
 ---
 status: active
 step: deploy
-next: L3, nightly backups of public and auth plus Neo4j, a copy off the laptop, one restore rehearsed
+next: L3 go-live checks — GATEWAY_DEV_NO_AUTH absent, /rest/v1 and Studio not reachable from outside, a sign-in rate limit seen to trigger
 ---
 
 # Phase 9 — Deploy (ratified 2026-08-28)
@@ -83,9 +83,22 @@ backups are not optional.
   deploy; the laptop deploy skipped it by hand (`compose up`) because the dev
   store is already at head. Fix without editing applied files (e.g. the runner
   skipping files already recorded, or a pre-step dropping dependent views).
-- [ ] L3 `chore/laptop-backups` — `backup.sh` nightly while the laptop is on
-  (`pg_dump` of `public` AND `auth`: here the accounts are ours, unlike hosted),
-  plus the Neo4j dump; a copy off the laptop; one restore rehearsed.
+- [ ] L3 `chore/laptop-backups` — owner's calls 2026-10-13: off the laptop to
+  Cloudflare R2 (rclone), not encrypted, Neo4j dumped too. *Done:*
+  `infra/backup.sh` dumps Supabase `public` AND `auth` when
+  `SUPABASE_DOCKER_NETWORK` is set, Neo4j when `BACKUP_NEO4J=true` (stopped
+  for ~1 min: Community cannot dump a running database; a trap restarts it),
+  takes the overlay, writes to `BACKUP_DIR` (`~/.vaivia/backups`), keeps 14
+  sets, R2 keeps 14 days (~300 MB a set, inside the free 10 GB);
+  `infra/laptop-backup.sh` wraps it for Task Scheduler ("VaiVia nightly
+  backup", 03:30, catches up after sleep). Restore rehearsed 2026-10-13 into
+  scratch copies: Supabase 3 users / 79 conversations / 344 messages,
+  PostGIS 21 tables / 23 views / 101,951 edges, Neo4j 206,412 nodes /
+  390,890 relationships, all equal to live. Off the laptop since 2026-10-14:
+  bucket `vaivia-backups`, a token scoped to it (Object Read & Write) in
+  `backup.env`, rclone 1.75.2 in `~/bin` (the wrapper puts it on PATH); the
+  first set (20261014T094206Z, ~300 MB) is in the bucket, and the 03:30 run
+  that night finished on its own. *Left:* the go-live checks below.
   Go-live checks: `GATEWAY_DEV_NO_AUTH` absent, `/rest/v1` and Studio NOT
   reachable from outside (the CLI publishes 54321-54323 on every interface:
   the firewall must block them on public networks), a sign-in rate limit seen to trigger.

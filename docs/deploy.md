@@ -122,6 +122,57 @@ a sign-up from the site → "Signups not allowed"; Studio and Postgres
 publishes them on every interface, so keep Windows' firewall on for public
 networks.
 
+### Backups
+
+Here the accounts live on the laptop, so a lost disk loses every tester.
+Windows Task Scheduler runs **"VaiVia nightly backup"** at 03:30 (or as soon
+as the laptop is on again): `infra/laptop-backup.sh` → `infra/backup.sh`.
+
+- What: PostGIS, Supabase `public` + `auth` (on `SUPABASE_DOCKER_NETWORK`),
+  Neo4j (`BACKUP_NEO4J=true`), the saved documents. About 300 MB a set.
+  **Neo4j stops for about a minute** for its dump (Community cannot dump a
+  running database), so chat answers fail during that minute.
+- Where: `BACKUP_DIR` (`C:/Users/OAV/.vaivia/backups`), the newest 14 sets;
+  log in `backup.log` there. Off the laptop: R2 bucket `vaivia-backups` via
+  rclone, kept 14 days (`REMOTE_KEEP_DAYS`), when `RCLONE_REMOTE=r2:vaivia-backups`
+  is in `prod.env`. The R2 credentials are in `backup.env` in the repo root
+  (gitignored), not in `prod.env`, so the services never see them:
+
+  ```
+  RCLONE_CONFIG_R2_TYPE=s3
+  RCLONE_CONFIG_R2_PROVIDER=Cloudflare
+  RCLONE_CONFIG_R2_ACCESS_KEY_ID=<R2 API token: Access Key ID>
+  RCLONE_CONFIG_R2_SECRET_ACCESS_KEY=<R2 API token: Secret Access Key>
+  RCLONE_CONFIG_R2_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+  RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true
+  ```
+- Not encrypted (owner's call, 2026-10-13): the sets hold emails and password
+  hashes, so the R2 token and the Cloudflare login (two-step) are the guard.
+- rclone: `rclone.exe` in `C:/Users/OAV/bin` (the wrapper adds `~/bin` to PATH,
+  since the scheduled task's bash may not).
+- By hand: `bash infra/laptop-backup.sh`.
+
+Restore (rehearsed 2026-10-13, every count matched the live store):
+
+```bash
+# Supabase: into a scratch database first, compare, then the real one
+docker exec supabase_db_vaivia psql -U postgres -c "CREATE DATABASE restore_check"
+docker run --rm --network supabase_network_vaivia -v "<set dir>:/b:ro" postgres:17-alpine \
+  pg_restore -d postgresql://postgres:postgres@supabase_db_vaivia:5432/restore_check --no-owner /b/supabase.dump
+# PostGIS
+docker exec vaivia-postgis psql -U vaivia -d postgres -c "CREATE DATABASE restore_check"
+docker exec -i vaivia-postgis pg_restore -U vaivia -d restore_check --no-owner < <set dir>/postgis.dump
+# Neo4j: stop it, then load over the live database
+docker compose ... stop neo4j
+docker compose ... run --rm --no-deps --user 7474:7474 --entrypoint neo4j-admin \
+  -v "<set dir>:/backups:ro" neo4j database load neo4j --from-path=/backups --overwrite-destination=true
+docker compose ... start neo4j
+```
+
+"Schema public already exists" and "permission denied to change default
+privileges" from the Supabase restore are expected (a fresh database has
+`public`; the defaults belong to Supabase's own roles).
+
 The quick-tunnel beta (`tunnel-quick`, `infra/laptop-publish.sh`, hosted
 Supabase) still works but is replaced by this section.
 
@@ -151,7 +202,7 @@ Neo4j"), then the first `infra/publish-pack.sh`. Then `deploy.sh <sha>`.
 | Preflight only | `deploy.sh <sha> --check` |
 | Roll back | `deploy.sh <previous sha>` — migrations are additive, the old image runs on the newer schema |
 | Logs | `docker compose … logs <service> --since 1h \| grep <request-id>` |
-| Backup | `infra/backup.sh` — PostGIS + Supabase `public` + saved documents → `backups/<stamp>/`, keeps 14, copies to R2 when `RCLONE_REMOTE` is set |
+| Backup | `infra/backup.sh` — PostGIS + Supabase `public` (+ `auth` on the laptop) + saved documents (+ Neo4j with `BACKUP_NEO4J=true`) → `backups/<stamp>/`, keeps 14, copies to R2 when `RCLONE_REMOTE` is set |
 | Restore (rehearse in D5) | `pg_restore` the dump into the local PostGIS / `supabase start` stack, then the pipeline tests / `scripts.smoke_supabase` |
 | One-shot pipeline job | `docker compose … --profile jobs run --rm jobs python -m <module>` |
 
