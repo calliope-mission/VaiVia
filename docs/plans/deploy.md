@@ -1,7 +1,7 @@
 ---
 status: active
 step: deploy
-next: L2b, make the PostGIS migration chain re-runnable so deploy.sh runs end to end; then L3 backups
+next: L3, nightly backups of public and auth plus Neo4j, a copy off the laptop, one restore rehearsed
 ---
 
 # Phase 9 — Deploy (ratified 2026-08-28)
@@ -70,7 +70,13 @@ backups are not optional.
   in the tunnel hostname (`auth.vavia.dev`) left auth.vaivia.dev without DNS.
   Open: add `signup` to the tunnel path so a sign-up attempt reaches Supabase's
   "Signups not allowed" (the frontend now says the beta is invite-only).
-- [ ] L2b `fix/pipeline-migrations-rerun` — the PostGIS chain cannot be re-run
+- [x] L2b `fix/pipeline-migrations-rerun` — done 2026-10-13: `migrate.py` first
+  drops every plain view the chain creates (23, one `DROP VIEW IF EXISTS a, b, …`
+  so Postgres orders them), then replays all files in ONE transaction; a view
+  outside the chain that depends on one still stops the run. Materialized
+  views are left to their files. Pure tests in `tests/test_migrate.py`; the
+  dev store replayed in 26 s; `deploy.sh laptop --build` ran end to end.
+  Was: the PostGIS chain could not be re-run
   on a store at head: `0001`–`0003` `DROP VIEW qa.v_start`, which
   `0010_drive_rail.sql`'s `qa.v_drive_start` depends on, so `migrate.py`
   stops in `0001` (rolled back, nothing changed). `deploy.sh` runs it on every
