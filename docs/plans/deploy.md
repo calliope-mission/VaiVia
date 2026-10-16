@@ -1,7 +1,7 @@
 ---
 status: active
 step: deploy
-next: L3 go-live checks — GATEWAY_DEV_NO_AUTH absent, /rest/v1 and Studio not reachable from outside, a sign-in rate limit seen to trigger
+next: L4 email, when signup opens (SMTP sender verified for vaivia.dev); until then invite by hand
 ---
 
 # Phase 9 — Deploy (ratified 2026-08-28)
@@ -83,7 +83,7 @@ backups are not optional.
   deploy; the laptop deploy skipped it by hand (`compose up`) because the dev
   store is already at head. Fix without editing applied files (e.g. the runner
   skipping files already recorded, or a pre-step dropping dependent views).
-- [ ] L3 `chore/laptop-backups` — owner's calls 2026-10-13: off the laptop to
+- [x] L3 `chore/laptop-backups` — owner's calls 2026-10-13: off the laptop to
   Cloudflare R2 (rclone), not encrypted, Neo4j dumped too. *Done:*
   `infra/backup.sh` dumps Supabase `public` AND `auth` when
   `SUPABASE_DOCKER_NETWORK` is set, Neo4j when `BACKUP_NEO4J=true` (stopped
@@ -99,9 +99,29 @@ backups are not optional.
   `backup.env`, rclone 1.75.2 in `~/bin` (the wrapper puts it on PATH); the
   first set (20261014T094206Z, ~300 MB) is in the bucket, and the 03:30 run
   that night finished on its own. *Left:* the go-live checks below.
-  Go-live checks: `GATEWAY_DEV_NO_AUTH` absent, `/rest/v1` and Studio NOT
-  reachable from outside (the CLI publishes 54321-54323 on every interface:
-  the firewall must block them on public networks), a sign-in rate limit seen to trigger.
+  Go-live checks (run 2026-10-14, closed 2026-10-16):
+  - [x] `GATEWAY_DEV_NO_AUTH` absent: only a comment in `prod.env`, not in
+    the gateway's environment; `/chat` without a token answers 401.
+  - [x] Studio and the database NOT reachable from the network. Through
+    Cloudflare they 404, but the CLI publishes 54321-54323 on every
+    interface and Windows allows "Docker Desktop Backend" on Private AND
+    Public: anyone on the same Wi-Fi reaches Studio (no login) and Postgres
+    (`postgres:postgres`). Fix: an inbound Block rule for TCP 54321-54323,
+    every profile (Block beats Allow; loopback is not filtered, so local use
+    and the tunnel, which uses the Docker network, are unaffected). Rule
+    "VaiVia block Supabase ports" added 2026-10-14 (Inbound, TCP
+    54321-54323, Block, Any profile).
+  - [x] Sign-in rate limit. 35 wrong-password sign-ins through
+    auth.vaivia.dev in a row: all 400, no 429. The CLI gives GoTrue no
+    `GOTRUE_RATE_LIMIT_HEADER`, so its per-IP limits never apply (and with
+    it, every request would come from the tunnel's one address). Fix: a
+    Cloudflare rate-limiting rule on `auth.vaivia.dev` path
+    `/auth/v1/token`, keyed on the visitor's IP. Rule "auth sign-in"
+    (the free plan matches the path only, which only auth.vaivia.dev
+    serves): 5 requests / 10 s per IP, Block 10 s. Seen 2026-10-16: five
+    400s, then 429s, then 400 again after the block. Watch the expression
+    preview: a leading space in the value (`" /auth/v1/token"`) matched
+    nothing for two days.
 - [ ] L4 `feat/auth-email` (when signup opens) — an email-sending service
   (SMTP; Resend or Brevo free tier) with vaivia.dev verified as sender
   (its DNS records in Cloudflare); `[auth.email.smtp]` in `config.toml`, the

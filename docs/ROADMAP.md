@@ -41,7 +41,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/deploy.md` | active | L3 go-live checks — GATEWAY_DEV_NO_AUTH absent, /rest/v1 and Studio not reachable from outside, a sign-in rate limit seen to trigger |
+| `plans/deploy.md` | active | L4 email, when signup opens (SMTP sender verified for vaivia.dev); until then invite by hand |
 
 ### evals
 
