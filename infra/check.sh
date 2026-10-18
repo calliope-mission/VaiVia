@@ -39,7 +39,7 @@ areas_of() {
       frontend/*) touched+=" frontend" ;;
     esac
   done
-  printf '%s\n' $touched | sort -u
+  [ -n "$touched" ] && printf '%s\n' $touched | sort -u
 }
 
 if [ ${#areas[@]} -eq 0 ]; then
