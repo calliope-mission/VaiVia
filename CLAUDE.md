@@ -10,6 +10,7 @@
 - Run: copy `.env.example` to `.env` (`NEO4J_PASSWORD`, `POSTGIS_PASSWORD` required); from repo root `docker compose --env-file .env -f infra/docker-compose.yml up -d neo4j postgis`; `cd infra && supabase start` (local stack, not hosted).
 - Test: `uv run pytest tests/ -v` in `backend/` and `pipeline/`; `npm test` in `gateway/`; `npm test && npm run build` in `frontend/`.
 - Lint/format: `uv run ruff check . && uv run black --check .` in `backend/` and `pipeline/`; `npm run lint && npm run typecheck` in `gateway/`.
+- All checks: `bash infra/check.sh` (areas changed since `origin/develop`; `--all`, `--quick`, or name areas). Hooks run it on commit (`--quick`) and push (full); turn them on once per clone: `git config core.hooksPath .githooks`.
 - Evals: `uv run python -m scripts.eval_golden` (`--graph`, `--answers`, `--only <ids>`) and `uv run python -m scripts.check_intents_live` (paid) in `backend/`.
 - Pipeline: `uv run python migrate.py` (`--dry-run` lists); `uv run python -m export.review_bundle` in `pipeline/`.
 
@@ -80,6 +81,7 @@ Graph:
 - Trailforks needs written consent we do not have (`docs/licensing.md`); no Trailforks data has ever entered the system. Wire nothing new to it.
 - `Intersection`/`CONNECTS_TO` and the GDS plugin remain only for `scripts.check_graph_connectivity`. Semantic search returns 503 while the vector index is empty. Hazards are season-scoped (`hazards_<season>`, `seasonal_hazards` is the union).
 Workflow and gotchas:
+- No GitHub CI (owner's call 2026-10-18; `ci.yml` is manual-only): `infra/check.sh` green locally replaces "CI green" wherever `docs/plan.md` says it, and every PR body says it ran. Never push with `--no-verify` to skip a failing check.
 - Branch from `develop`, PR to `develop`. `main` is production: reached only by a release PR or a `hotfix/…` branch (merged back to `develop`). Conventional Commits; branches `feat/ fix/ docs/ chore/`.
 - Compose needs `--env-file .env` because the file lives in `infra/`. PostGIS listens on 5433; local Supabase owns 5432.
 - Python: type hints on public functions, async for I/O, Black + Ruff. Gateway/frontend: TypeScript strict.
