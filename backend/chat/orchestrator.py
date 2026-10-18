@@ -137,6 +137,15 @@ class ChatEvent:
     data: dict[str, Any]
 
 
+def _stored_facts(card: dict[str, Any]) -> dict[str, Any]:
+    """The card's scalar facts, kept with the message for feedback review."""
+    return {
+        key: value
+        for key, value in card.items()
+        if isinstance(value, str | int | float | bool) and key != "start_vertex_id"
+    }
+
+
 class QuotaExceeded(Exception):
     def __init__(self, used: int, limit: int) -> None:
         super().__init__(f"daily token quota exhausted ({used}/{limit})")
@@ -430,6 +439,10 @@ class ChatOrchestrator:
             if drawn.relaxed:
                 results["relaxed"] = drawn.relaxed
             refs["loop_ids"] = [card["id"] for card in cards]
+            # A drawn id is gone after the next draw, so a vote on a card is
+            # read back by these facts, not the id (Phase 8 E2).
+            refs["loop_facts"] = [_stored_facts(card) for card in cards]
+            refs["assumptions"] = drawn.assumptions
 
         wants_trails = plan.search is not None or plan.theme is not None
         trail_result = (

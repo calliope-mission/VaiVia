@@ -188,3 +188,36 @@ async def test_an_unknown_destination_is_said_not_swapped(db, planner):
     results = results_of(events)
     assert "Parco dei Colli" in results["clarification"]
     assert "loops" not in results
+
+
+class RefsStore(InMemoryStore):
+    """Keeps what the in-memory store drops: each message's result_refs."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.refs: list[dict | None] = []
+
+    async def add_message(
+        self, conversation_id, role, content, intent=None, result_refs=None
+    ):
+        self.refs.append(result_refs)
+        return await super().add_message(
+            conversation_id, role, content, intent, result_refs
+        )
+
+
+async def test_a_drawn_turn_stores_each_cards_facts_for_feedback(db, planner):
+    store = RefsStore()
+    orchestrator, _, _ = build(db, OUTING, planner, store=store)
+    events = await collect(
+        orchestrator, user_id="u1", message="a two hour loop from here", near=NEAR
+    )
+    cards = results_of(events)["loops"]
+    refs = [r for r in store.refs if r][-1]
+    # A drawn id is gone after the next draw: the facts say which route it was.
+    assert [f["id"] for f in refs["loop_facts"]] == refs["loop_ids"]
+    first = refs["loop_facts"][0]
+    assert first["distance_m"] == cards[0]["distance_m"]
+    assert first["ordinal"] == 1
+    assert not {"geometry", "profile", "spans", "start_vertex_id"} & first.keys()
+    assert refs["assumptions"] == results_of(events)["assumptions"]

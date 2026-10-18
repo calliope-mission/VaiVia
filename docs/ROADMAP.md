@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E2, the read side of message_feedback (dump_conversation --downvotes / --json); E1 done 2026-10-18 |
+| `plans/evals.md` | todo | E2 last step, the owner writes `expect` on one fb- stub from dump_conversation --downvotes --json (21 live downvotes) and it passes decomposition |
 
 ### beta-hardening
 
