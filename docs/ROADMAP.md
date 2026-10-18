@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | decide E5 (the :Trail layer in production) before D4, then E1 |
+| `plans/evals.md` | todo | owner decides E5 (keep or drop TrailSearchIntent); then E1, rebuilt for drawn routes |
 
 ### beta-hardening
 
