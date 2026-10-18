@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E1, coverage of drawn routes (counts in the logged line, then one paid --graph --answers run) |
+| `plans/evals.md` | todo | E1, the owner's go for one paid --graph --answers run (pack-parity loaded), then pin expect_facts on g20/g44/g27/g49/g29 |
 
 ### beta-hardening
 
