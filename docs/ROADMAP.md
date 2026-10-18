@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | owner decides E5 (keep or drop TrailSearchIntent); then E1, rebuilt for drawn routes |
+| `plans/evals.md` | todo | E1, coverage of drawn routes (counts in the logged line, then one paid --graph --answers run) |
 
 ### beta-hardening
 
