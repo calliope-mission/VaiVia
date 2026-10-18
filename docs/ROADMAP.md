@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E1, the owner's go for one paid --graph --answers run (pack-parity loaded), then pin expect_facts on g20/g44/g27/g49/g29 |
+| `plans/evals.md` | todo | E1 (c), pin expect_facts on g20/g44/g27/g49/g29 from one paid --only --graph draw (all five drew in the 2026-10-18 run) |
 
 ### beta-hardening
 
