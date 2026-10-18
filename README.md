@@ -264,9 +264,11 @@ cd gateway  && npm test
 cd frontend && npm test
 ```
 
-148 backend, 34 gateway, 33 frontend unit tests, plus 4 Playwright e2e. CI runs
-the three unit suites and stays **fully offline**; the e2e suite skips itself
-without credentials.
+342 backend, 233 pipeline, 75 shared/routes, 44 gateway, 121 frontend unit
+tests, plus 4 Playwright e2e. `bash infra/check.sh --all` runs every unit
+suite, lint and the frontend build, **fully offline** (the git hooks in
+`.githooks/` run it on commit and push; there is no GitHub CI); the e2e suite
+skips itself without credentials.
 
 ```bash
 # end-to-end against a running stack (add E2E_LIVE=1 to spend one real OpenAI turn)
