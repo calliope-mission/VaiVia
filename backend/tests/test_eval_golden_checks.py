@@ -7,10 +7,12 @@ eval measures whether the model obeyed BEFORE the repair — which is why these
 detectors must not false-positive on ordinary trail prose.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
 from chat.sanitize import find_link
-from scripts.eval_golden import check_answer, select
+from scripts.eval_golden import check_answer, outcome, select, tally
 
 
 def test_a_markdown_link_is_found() -> None:
@@ -130,3 +132,56 @@ def test_an_unknown_id_stops_the_run() -> None:
     with pytest.raises(SystemExit) as caught:
         select(ENTRIES, "g27,g99")
     assert "g99" in str(caught.value)
+
+
+# --- outcome, the empty-result rate (evals E1) --------------------------------
+# A pass/fail cannot say how often an ask came back with nothing drawn; these
+# marks can, and they must tell the planner's honest "nothing fits" (counts)
+# from Python asking first (coverage, an unknown start).
+
+OUTING = SimpleNamespace(outing=object(), search=None, theme=None)
+TRAILS = SimpleNamespace(outing=None, search=object(), theme=None)
+BOTH = SimpleNamespace(outing=object(), search=object(), theme=None)
+
+
+def test_cards_are_a_draw() -> None:
+    assert outcome(OUTING, {"loops": [{"id": "r1"}], "drawn": True}) == {
+        "drawn": "drawn"
+    }
+
+
+def test_a_clarification_with_counts_is_the_planner_finding_nothing() -> None:
+    results = {"clarification": "Nothing fits.", "counts": {"starts": 4}}
+    assert outcome(OUTING, results) == {"drawn": "no_route"}
+
+
+def test_a_clarification_without_counts_is_python_asking_first() -> None:
+    results = {"clarification": "I do not know a place called 'X'."}
+    assert outcome(OUTING, results) == {"drawn": "clarified"}
+
+
+def test_no_cards_and_no_clarification_is_its_own_mark() -> None:
+    assert outcome(OUTING, {"loops": []}) == {"drawn": "no_loops"}
+
+
+def test_trails_found_or_empty() -> None:
+    assert outcome(TRAILS, {"trails": [{"id": "t1"}]}) == {"trails": "found"}
+    assert outcome(TRAILS, {"trails": []}) == {"trails": "empty"}
+
+
+def test_a_clarification_poisons_the_trails_block() -> None:
+    """No block runs beside a clarification, so trails is not 'empty'."""
+    results = {"clarification": "Nothing fits.", "counts": {}}
+    assert outcome(BOTH, results) == {"drawn": "no_route"}
+
+
+def test_tally_counts_marks_per_block() -> None:
+    marks = {
+        "g01": {"drawn": "drawn"},
+        "g02": {"drawn": "no_route", "trails": "empty"},
+        "g03": {"drawn": "drawn", "trails": "found"},
+    }
+    assert tally(marks) == {
+        "drawn": {"drawn": 2, "no_route": 1},
+        "trails": {"empty": 1, "found": 1},
+    }

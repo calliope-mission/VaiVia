@@ -31,6 +31,12 @@ retrieval expectation landed. The aggregates say a score moved; the per-entry
 maps say WHICH question moved, which is the difference between a trend and a
 lead. Both live on the same line, so `tail -2` is the whole diff tooling.
 
+Under --graph the line also carries what came back (since 2026-10-18, evals
+E1): ``outcomes`` counts, per block, the executed entries that were drawn,
+found nothing (``no_route``: the planner's own "nothing fits"), or were
+clarified by Python first; ``empty`` names those entries; ``pack_run_id`` and
+``facts_stale`` say which pack the score was read against.
+
 --only runs a subset and deliberately does NOT log: a partial total in the
 trend is worse than a gap in it. Use it to read one failure again without
 paying for the other forty-nine.
@@ -115,6 +121,42 @@ def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
         elif got != want:
             problems.append(f"facts {key}: want {want}, got {got}")
     return problems
+
+
+def outcome(plan: ComposedPlan, results: dict[str, Any]) -> dict[str, str]:
+    """How each block of an executed plan came back — the empty-result rate a
+    pass/fail cannot show (evals E1).
+
+    ``drawn``: "drawn" (cards), "no_route" (the planner drew nothing and said
+    so with its ``counts``, orchestrator.py:413-418), "clarified" (Python
+    asked first: coverage, an unknown start, an infeasible ask — no draw ran),
+    or "no_loops" (cards expected, none came). ``trails``: "found" or
+    "empty". A clarification poisons the turn, so no trails block beside it.
+    """
+    marks: dict[str, str] = {}
+    clarified = "clarification" in results
+    if plan.outing is not None:
+        if results.get("loops"):
+            marks["drawn"] = "drawn"
+        elif clarified and "counts" in results:
+            marks["drawn"] = "no_route"
+        elif clarified:
+            marks["drawn"] = "clarified"
+        else:
+            marks["drawn"] = "no_loops"
+    if (plan.search is not None or plan.theme is not None) and not clarified:
+        marks["trails"] = "found" if results.get("trails") else "empty"
+    return marks
+
+
+def tally(marks: dict[str, dict[str, str]]) -> dict[str, dict[str, int]]:
+    """Per block, how many entries landed in each outcome."""
+    counts: dict[str, dict[str, int]] = {}
+    for blocks in marks.values():
+        for block, mark in blocks.items():
+            counts.setdefault(block, {})
+            counts[block][mark] = counts[block].get(mark, 0) + 1
+    return {block: dict(sorted(c.items())) for block, c in sorted(counts.items())}
 
 
 def select(entries: list[dict[str, Any]], only: str | None) -> list[dict[str, Any]]:
@@ -304,6 +346,7 @@ async def main() -> None:
     # tells decomposition drift from answer drift without rerunning anything.
     failed: dict[str, list[str]] = {}
     retrieval_marks: dict[str, str] = {}
+    outcomes: dict[str, dict[str, str]] = {}
     try:
         for entry in entries:
             turns = entry.get("turns") or [entry["question"]]
@@ -349,9 +392,15 @@ async def main() -> None:
             if not (args.graph and wants_execution and not plan.is_clarify):
                 continue
 
-            results, _ = await orchestrator._execute(
-                plan
-            )  # noqa: SLF001 — eval reuses the real path
+            # The eval reuses the real path.
+            results, _ = await orchestrator._execute(plan)  # noqa: SLF001
+            marks = outcome(plan, results)
+            if marks:
+                outcomes[entry["id"]] = marks
+                print(
+                    "         outcome: "
+                    + ", ".join(f"{block}={mark}" for block, mark in marks.items())
+                )
             if expected_facts:
                 facts_problems = check_facts(expected_facts, results)
                 facts_total += 1
@@ -418,8 +467,20 @@ async def main() -> None:
                 + (f", {facts_stale} stale" if facts_stale else "")
             )
             summary["facts"] = [facts_pass, facts_total]
-            if facts_stale:
-                summary["facts_stale"] = facts_stale
+        # Always present under --graph, zeros included: a score is read
+        # against the pack that produced it, and a rebuild must show up as
+        # stale facts, never as a regression.
+        summary["facts_stale"] = facts_stale
+        summary["pack_run_id"] = planner.run_id if planner is not None else None
+        # What came back, per block, over every EXECUTED entry. Under
+        # --graph --answers that is every non-clarify plan; under bare
+        # --graph only the pinned ones.
+        summary["outcomes"] = tally(outcomes)
+        for block, counts in summary["outcomes"].items():
+            print(
+                f"{block + ':':<15}"
+                + ", ".join(f"{n} {mark}" for mark, n in counts.items())
+            )
     if args.answers:
         print(f"answers:       {answer_pass}/{answer_total} passed")
         summary["answers"] = [answer_pass, answer_total]
@@ -428,6 +489,12 @@ async def main() -> None:
     summary["failed"] = failed
     if args.graph:
         summary["retrieval"] = retrieval_marks
+        # Only the entries that came back without what they asked for.
+        summary["empty"] = {
+            entry_id: marks
+            for entry_id, marks in outcomes.items()
+            if any(mark not in ("drawn", "found") for mark in marks.values())
+        }
     if args.only:
         print("\n--only: partial run, not appended to eval_runs.jsonl")
         return
