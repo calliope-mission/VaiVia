@@ -41,7 +41,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/deploy.md` | active | L0, the named tunnel and the gateway secret; then merge chore/cleanup and D1+D2 so Pages can build main |
+| `plans/deploy.md` | active | L4 email, when signup opens (SMTP sender verified for vaivia.dev); until then invite by hand |
 
 ### evals
 

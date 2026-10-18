@@ -1,7 +1,7 @@
 ---
 status: active
 step: deploy
-next: L0, the named tunnel and the gateway secret; then merge chore/cleanup and D1+D2 so Pages can build main
+next: L4 email, when signup opens (SMTP sender verified for vaivia.dev); until then invite by hand
 ---
 
 # Phase 9 — Deploy (ratified 2026-08-28)
@@ -22,50 +22,106 @@ gateway stays Fastify in Docker, not a Worker (a Worker would need the backend
 public); Supabase is the LOCAL stack, so accounts live on the laptop and
 backups are not optional.
 
-- [ ] L0 (no branch) — *Done 2026-10-09:* supabase.com login is GitHub with
+- [x] L0 (no branch) — done 2026-10-09: supabase.com login is GitHub with
   two-step login; the paused hosted projects are deleted; the Pages project
-  `vaivia` exists, connected to GitHub. *Left:* the named tunnel
-  (`CLOUDFLARE_TUNNEL_TOKEN`) in the Cloudflare account that holds vaivia.dev;
-  a production `GATEWAY_SHARED_SECRET` (`openssl rand -hex 32`, kept in the env
-  file outside the repo). Email: none for now — **closed beta**, accounts
-  created by hand (L2); a real sender is L4.
-- [ ] L0b (no branch) — Pages `vaivia` settings: production branch `main`,
-  preview builds off, root `frontend`, build `npm run build`, output `out`,
-  build variables `NEXT_PUBLIC_GATEWAY_URL=https://api.vaivia.dev`,
-  `NEXT_PUBLIC_SUPABASE_URL=https://auth.vaivia.dev`,
-  `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the local stack's public key); custom
-  domains `vaivia.dev` and `www.vaivia.dev` (redirected to the apex). The
-  static build (`output: 'export'`) exists only on `feat/prod-compose` until
-  D1 reaches `main`, so the first good build follows `chore/cleanup` →
-  `develop`, D1+D2 → `develop`, release `develop` → `main`.
-- [ ] L1 `feat/db-tls-opt-out` — `backend/core/pg.py:22` and
-  `gateway/src/quotaStore.ts:16` accept an explicit `sslmode=disable` in the
-  connection string; everything else still encrypts by default (fail secure
-  stays the rule). Tests for both: loopback → plain, `sslmode=disable` → plain,
-  any other host → TLS, unparseable → TLS.
-- [ ] L2 `feat/laptop-on-domain` — local Supabase public config in
-  `infra/supabase/config.toml`: public URL and token issuer
-  `https://auth.vaivia.dev`, `site_url` and redirect URLs `https://vaivia.dev`,
-  public signups OFF (`enable_signup = false` in `[auth]` and `[auth.email]`):
-  the owner creates each tester in local Studio (`127.0.0.1:54323`,
-  Authentication → Add user, auto-confirm) and sends the password by hand;
-  resets are manual too. Tunnel ingress for the two hostnames, auth limited to
-  `/auth/v1/*`, and a Cloudflare rule BLOCKING `/auth/v1/admin/*` (the admin
-  API sits under the same path and answers anyone holding the service key);
-  confirm the local keys are not the stack's shared defaults. Env:
-  `ALLOWED_ORIGINS=https://vaivia.dev`, `SUPABASE_URL=https://auth.vaivia.dev`,
-  the gateway fetching its key list (JWKS) over the Docker network. Front end
-  built with `NEXT_PUBLIC_GATEWAY_URL=https://api.vaivia.dev`,
-  `NEXT_PUBLIC_SUPABASE_URL=https://auth.vaivia.dev`. `docs/deploy.md` gains
-  this as the laptop section (it replaces the quick-tunnel and hosted-Supabase
-  "laptop beta"). Done when a tester account created in Studio signs in from
-  another network, gets a streamed `/chat` answer token by token on
-  vaivia.dev, and `https://auth.vaivia.dev/auth/v1/admin/users` is refused.
-- [ ] L3 `chore/laptop-backups` — `backup.sh` nightly while the laptop is on
-  (`pg_dump` of `public` AND `auth`: here the accounts are ours, unlike hosted),
-  plus the Neo4j dump; a copy off the laptop; one restore rehearsed.
-  Go-live checks: `GATEWAY_DEV_NO_AUTH` absent, `/rest/v1` and Studio NOT
-  reachable from outside, a sign-in rate limit seen to trigger.
+  `vaivia` builds `main`; the named tunnel `vaivia-laptop` exists with one
+  public hostname, `api.vaivia.dev` → `http://gateway:3001` (`auth.vaivia.dev`
+  waits for L2); the tunnel token and a production `GATEWAY_SHARED_SECRET` are
+  in `prod.env` in the repo root (gitignored, and kept out of images by
+  `.dockerignore`; never committed). Email: none for
+  now — **closed beta**, accounts created by hand (L2); a real sender is L4.
+- [x] L0b (no branch) — done 2026-10-09: Pages `vaivia` builds `main` (root
+  `frontend`, `npm run build`, output `out`, previews off); release v0.2.0
+  (`b9ff264`) deployed; custom domains `vaivia.dev` and `www.vaivia.dev`
+  added. `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the local stack's public key) is
+  still to set before L2's first sign-in build.
+- [x] L1 `feat/db-tls-opt-out` — decided 2026-10-09: NOT an `sslmode=disable`
+  opt-out (the existing test that a hand-edited URL cannot downgrade a remote
+  link stays). Instead `backend/core/pg.py` and `gateway/src/quotaStore.ts`
+  count a single-label hostname (no dot, no colon, e.g. `supabase_db_vaivia`)
+  as local, like loopback: public DNS names always carry a dot, so it never
+  leaves the machine's Docker networks. Dotted names, IPv4/IPv6 addresses and
+  `host.docker.internal` still encrypt; unparseable still encrypts.
+- [x] L2 `feat/laptop-on-domain` — done 2026-10-13: a Studio-made tester signed in
+  on vaivia.dev from a phone on mobile data and got routes; from outside,
+  `/auth/v1/admin/users` (even with the real secret key), signup, invite,
+  `/rest/v1` and path tricks all 404, `/chat` without a login is 401, CORS
+  allows only `https://vaivia.dev`. Local Supabase public config in
+  `infra/supabase/config.toml`: token issuer `https://auth.vaivia.dev/auth/v1`,
+  `site_url` `https://vaivia.dev`, `[auth] enable_signup = false` (closed
+  beta: testers made in Studio, auto-confirm, password sent by hand).
+  *Found 2026-10-13:* the stack ran on the public default JWT secret and keys
+  (the default `sb_secret_…` read `/auth/v1/admin/users`); `config.toml` now
+  reads `jwt_secret`, `publishable_key`, `secret_key` from
+  `supabase.env` in the repo root (gitignored, kept out of images by `.dockerignore`), and the old defaults are refused. `[auth.email]
+  enable_signup` stays true: in the CLI it also switches email sign-in off.
+  `infra/compose.laptop.yml` joins backend, gateway and tunnel to
+  `supabase_network_vaivia` (Postgres `supabase_db_vaivia`, JWKS and auth via
+  `supabase_kong_vaivia:8000`); `deploy.sh` takes it as `COMPOSE_OVERLAY`.
+  Tunnel: `auth.vaivia.dev` only for `^/auth/v1/(token|user|logout|settings)$`,
+  the rest 404s (an allow-list, so no separate admin block is needed).
+  Runbook: `docs/deploy.md` section 2. Done when a tester account created in
+  Studio signs in from another network, gets a streamed `/chat` answer token
+  by token on vaivia.dev, and `https://auth.vaivia.dev/auth/v1/admin/users`
+  is refused. Known limit: sign-in rate limits are per IP and every request
+  arrives from the tunnel, so all testers share them.
+  Found on the way: Pages bakes `NEXT_PUBLIC_*` in at build time, so a new
+  variable needs a retried deployment (saving it starts no build); a typo
+  in the tunnel hostname (`auth.vavia.dev`) left auth.vaivia.dev without DNS.
+  Open: add `signup` to the tunnel path so a sign-up attempt reaches Supabase's
+  "Signups not allowed" (the frontend now says the beta is invite-only).
+- [x] L2b `fix/pipeline-migrations-rerun` — done 2026-10-13: `migrate.py` first
+  drops every plain view the chain creates (23, one `DROP VIEW IF EXISTS a, b, …`
+  so Postgres orders them), then replays all files in ONE transaction; a view
+  outside the chain that depends on one still stops the run. Materialized
+  views are left to their files. Pure tests in `tests/test_migrate.py`; the
+  dev store replayed in 26 s; `deploy.sh laptop --build` ran end to end.
+  Was: the PostGIS chain could not be re-run
+  on a store at head: `0001`–`0003` `DROP VIEW qa.v_start`, which
+  `0010_drive_rail.sql`'s `qa.v_drive_start` depends on, so `migrate.py`
+  stops in `0001` (rolled back, nothing changed). `deploy.sh` runs it on every
+  deploy; the laptop deploy skipped it by hand (`compose up`) because the dev
+  store is already at head. Fix without editing applied files (e.g. the runner
+  skipping files already recorded, or a pre-step dropping dependent views).
+- [x] L3 `chore/laptop-backups` — owner's calls 2026-10-13: off the laptop to
+  Cloudflare R2 (rclone), not encrypted, Neo4j dumped too. *Done:*
+  `infra/backup.sh` dumps Supabase `public` AND `auth` when
+  `SUPABASE_DOCKER_NETWORK` is set, Neo4j when `BACKUP_NEO4J=true` (stopped
+  for ~1 min: Community cannot dump a running database; a trap restarts it),
+  takes the overlay, writes to `BACKUP_DIR` (`~/.vaivia/backups`), keeps 14
+  sets, R2 keeps 14 days (~300 MB a set, inside the free 10 GB);
+  `infra/laptop-backup.sh` wraps it for Task Scheduler ("VaiVia nightly
+  backup", 03:30, catches up after sleep). Restore rehearsed 2026-10-13 into
+  scratch copies: Supabase 3 users / 79 conversations / 344 messages,
+  PostGIS 21 tables / 23 views / 101,951 edges, Neo4j 206,412 nodes /
+  390,890 relationships, all equal to live. Off the laptop since 2026-10-14:
+  bucket `vaivia-backups`, a token scoped to it (Object Read & Write) in
+  `backup.env`, rclone 1.75.2 in `~/bin` (the wrapper puts it on PATH); the
+  first set (20261014T094206Z, ~300 MB) is in the bucket, and the 03:30 run
+  that night finished on its own. *Left:* the go-live checks below.
+  Go-live checks (run 2026-10-14, closed 2026-10-16):
+  - [x] `GATEWAY_DEV_NO_AUTH` absent: only a comment in `prod.env`, not in
+    the gateway's environment; `/chat` without a token answers 401.
+  - [x] Studio and the database NOT reachable from the network. Through
+    Cloudflare they 404, but the CLI publishes 54321-54323 on every
+    interface and Windows allows "Docker Desktop Backend" on Private AND
+    Public: anyone on the same Wi-Fi reaches Studio (no login) and Postgres
+    (`postgres:postgres`). Fix: an inbound Block rule for TCP 54321-54323,
+    every profile (Block beats Allow; loopback is not filtered, so local use
+    and the tunnel, which uses the Docker network, are unaffected). Rule
+    "VaiVia block Supabase ports" added 2026-10-14 (Inbound, TCP
+    54321-54323, Block, Any profile).
+  - [x] Sign-in rate limit. 35 wrong-password sign-ins through
+    auth.vaivia.dev in a row: all 400, no 429. The CLI gives GoTrue no
+    `GOTRUE_RATE_LIMIT_HEADER`, so its per-IP limits never apply (and with
+    it, every request would come from the tunnel's one address). Fix: a
+    Cloudflare rate-limiting rule on `auth.vaivia.dev` path
+    `/auth/v1/token`, keyed on the visitor's IP. Rule "auth sign-in"
+    (the free plan matches the path only, which only auth.vaivia.dev
+    serves): 5 requests / 10 s per IP, Block 10 s. Seen 2026-10-16: five
+    400s, then 429s, then 400 again after the block. Watch the expression
+    preview: a leading space in the value (`" /auth/v1/token"`) matched
+    nothing for two days.
 - [ ] L4 `feat/auth-email` (when signup opens) — an email-sending service
   (SMTP; Resend or Brevo free tier) with vaivia.dev verified as sender
   (its DNS records in Cloudflare); `[auth.email.smtp]` in `config.toml`, the
