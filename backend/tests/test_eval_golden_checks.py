@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from chat.sanitize import find_link
-from scripts.eval_golden import check_answer, outcome, select, tally
+from scripts.eval_golden import card_facts, check_answer, outcome, select, tally
 
 
 def test_a_markdown_link_is_found() -> None:
@@ -184,4 +184,20 @@ def test_tally_counts_marks_per_block() -> None:
     assert tally(marks) == {
         "drawn": {"drawn": 2, "no_route": 1},
         "trails": {"empty": 1, "found": 1},
+    }
+
+
+def test_card_facts_keeps_scalars_and_drops_ids() -> None:
+    card = {
+        "id": "r-1",
+        "shape": "loop",
+        "distance_m": 5090.5,
+        "car_free": False,
+        "geometry": {"type": "LineString"},
+        "assumptions": ["start at the station"],
+    }
+    assert card_facts(card) == {
+        "shape": "loop",
+        "distance_m": 5090.5,
+        "car_free": False,
     }

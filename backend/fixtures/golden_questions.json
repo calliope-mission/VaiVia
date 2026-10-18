@@ -205,7 +205,15 @@
    "outing.activity": "mtb",
    "outing.fitness": "easy",
    "outing.area": "Bergamo"
-  }
+  },
+  "expect_facts": {
+   "shape": "loop",
+   "mtb_rideable": true,
+   "ascent_m": {
+    "lte": 600
+   }
+  },
+  "pack_run_id": "pack-parity"
  },
  {
   "id": "g21",
@@ -277,7 +285,14 @@
     "lt": 18
    },
    "outing.activity": "hike"
-  }
+  },
+  "expect_facts": {
+   "shape": "loop",
+   "distance_m": {
+    "lte": 15000
+   }
+  },
+  "pack_run_id": "pack-parity"
  },
  {
   "id": "g28",
@@ -302,7 +317,14 @@
    "outing.max_distance_km": {
     "lte": 15
    }
-  }
+  },
+  "expect_facts": {
+   "shape": "loop",
+   "distance_m": {
+    "lte": 15000
+   }
+  },
+  "pack_run_id": "pack-parity"
  },
  {
   "id": "g30",
@@ -459,7 +481,12 @@
   "expect": {
    "outing.activity": "mtb",
    "outing.area": "Bergamo"
-  }
+  },
+  "expect_facts": {
+   "shape": "loop",
+   "mtb_rideable": true
+  },
+  "pack_run_id": "pack-parity"
  },
  {
   "id": "g45",
@@ -504,7 +531,14 @@
    "outing.max_distance_km": {
     "lt": 18
    }
-  }
+  },
+  "expect_facts": {
+   "shape": "loop",
+   "distance_m": {
+    "lte": 15000
+   }
+  },
+  "pack_run_id": "pack-parity"
  },
  {
   "id": "g50",

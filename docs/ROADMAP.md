@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E1 (c), pin expect_facts on g20/g44/g27/g49/g29 from one paid --only --graph draw (all five drew in the 2026-10-18 run) |
+| `plans/evals.md` | todo | E2, the read side of message_feedback (dump_conversation --downvotes / --json); E1 done 2026-10-18 |
 
 ### beta-hardening
 
