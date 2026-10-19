@@ -24,6 +24,7 @@ Run from backend/:
     uv run python -m scripts.eval_golden --graph             # + live retrieval
     uv run python -m scripts.eval_golden --graph --answers   # + answer checks
     uv run python -m scripts.eval_golden --only g27,g49      # rerun two entries
+    uv run python -m scripts.eval_golden --graph --show-card --only g29  # pin
 
 Every FULL run appends one JSON line to eval_runs.jsonl in backend/: date,
 commit, the scores, and — since 2026-08-29 — which entries failed and how each
@@ -121,6 +122,15 @@ def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
         elif got != want:
             problems.append(f"facts {key}: want {want}, got {got}")
     return problems
+
+
+def card_facts(card: dict[str, Any]) -> dict[str, Any]:
+    """The first card's scalar facts, the fields expect_facts can band."""
+    return {
+        key: value
+        for key, value in card.items()
+        if isinstance(value, str | int | float | bool) and key not in {"id", "route_id"}
+    }
 
 
 def outcome(plan: ComposedPlan, results: dict[str, Any]) -> dict[str, str]:
@@ -312,6 +322,11 @@ async def main() -> None:
         metavar="IDS",
         help="run only these dataset ids (comma-separated); not logged",
     )
+    parser.add_argument(
+        "--show-card",
+        action="store_true",
+        help="with --graph, print the first drawn card's facts (to pin expect_facts)",
+    )
     args = parser.parse_args()
     if args.answers and not args.graph:
         parser.error("--answers needs --graph: answers are grounded in results")
@@ -388,7 +403,9 @@ async def main() -> None:
                         f"{entry.get('pack_run_id')!r}, loaded {planner.run_id!r}"
                     )
                     expected_facts = {}
-            wants_execution = expected_trails or expected_facts or args.answers
+            wants_execution = (
+                expected_trails or expected_facts or args.answers or args.show_card
+            )
             if not (args.graph and wants_execution and not plan.is_clarify):
                 continue
 
@@ -401,6 +418,8 @@ async def main() -> None:
                     "         outcome: "
                     + ", ".join(f"{block}={mark}" for block, mark in marks.items())
                 )
+            if args.show_card and results.get("loops"):
+                print(f"         card: {card_facts(results['loops'][0])}")
             if expected_facts:
                 facts_problems = check_facts(expected_facts, results)
                 facts_total += 1

@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E1, the owner's go for one paid --graph --answers run (pack-parity loaded), then pin expect_facts on g20/g44/g27/g49/g29 |
+| `plans/evals.md` | todo | E2 last step, the owner writes `expect` on one fb- stub from dump_conversation --downvotes --json (21 live downvotes) and it passes decomposition |
 
 ### beta-hardening
 
