@@ -906,6 +906,38 @@ def _spans(walked: list[WalkedEdge]) -> list[dict]:
     return spans
 
 
+#: The card fields that describe the route itself — what expect_facts bands
+#: and what a feedback vote is read back by. An allowlist: a new card field
+#: is not written into stored chat rows unless it is named here.
+CARD_FACT_KEYS = (
+    "ordinal",
+    "activity",
+    "shape",
+    "destination_name",
+    "destination_kind",
+    "distance_m",
+    "ascent_m",
+    "descent_m",
+    "lowest_m",
+    "highest_m",
+    "surface_dominant",
+    "surface",
+    "sac_scale",
+    "sac_max",
+    "graded_share",
+    "mtb_rideable",
+    "mtb_scale",
+    "bike_blocked_m",
+    "off_road_share",
+    "car_free",
+)
+
+
+def card_facts(card: dict) -> dict:
+    """The card's facts (CARD_FACT_KEYS), without geometry, ids or ranking."""
+    return {key: card[key] for key in CARD_FACT_KEYS if key in card}
+
+
 def _card(entry: dict, document: dict, constraints: Constraints) -> dict:
     """The route_card shape (graph/queries.cypher), plus what only a drawn
     route can carry inline: the geometry, the altitude profile and the surface

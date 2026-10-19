@@ -40,7 +40,7 @@ from chat.composer import (
 from chat.intents import ClarifyIntent
 from chat.llm import LLMClient, Usage, results_to_json
 from chat.pack_state import PlannerState
-from chat.planner import plan_outing, resolve_place
+from chat.planner import card_facts, plan_outing, resolve_place
 from chat.readback import readback
 from chat.sanitize import strip_links_stream
 from chat.store import ConversationStore
@@ -135,15 +135,6 @@ def _answer_view(results: dict[str, Any]) -> dict[str, Any]:
 class ChatEvent:
     event: str
     data: dict[str, Any]
-
-
-def _stored_facts(card: dict[str, Any]) -> dict[str, Any]:
-    """The card's scalar facts, kept with the message for feedback review."""
-    return {
-        key: value
-        for key, value in card.items()
-        if isinstance(value, str | int | float | bool) and key != "start_vertex_id"
-    }
 
 
 class QuotaExceeded(Exception):
@@ -440,8 +431,9 @@ class ChatOrchestrator:
                 results["relaxed"] = drawn.relaxed
             refs["loop_ids"] = [card["id"] for card in cards]
             # A drawn id is gone after the next draw, so a vote on a card is
-            # read back by these facts, not the id (Phase 8 E2).
-            refs["loop_facts"] = [_stored_facts(card) for card in cards]
+            # read back by these facts, not the id (Phase 8 E2). Parallel to
+            # loop_ids: loop_facts[i] is the card loop_ids[i] names.
+            refs["loop_facts"] = [card_facts(card) for card in cards]
             refs["assumptions"] = drawn.assumptions
 
         wants_trails = plan.search is not None or plan.theme is not None
