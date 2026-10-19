@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E2 last step, the owner writes `expect` on one fb- stub from dump_conversation --downvotes --json (21 live downvotes) and it passes decomposition |
+| `plans/evals.md` | todo | E2 done; E3 waits for beta use. Pending: asphalt_share on the card, then pin it lte 0.05 on fb-c36ae299 and g61 |
 
 ### beta-hardening
 
