@@ -74,8 +74,8 @@ def test_conversation_renders_whole():
 REFS = {
     "loop_ids": ["vv2-aaaa", "vv2-bbbb"],
     "loop_facts": [
-        {"id": "vv2-aaaa", "ordinal": 1, "distance_m": 7719.5, "ascent_m": 273.2},
-        {"id": "vv2-bbbb", "ordinal": 2, "distance_m": 5090.5, "shape": "loop"},
+        {"ordinal": 1, "distance_m": 7719.5, "ascent_m": 273.2},
+        {"ordinal": 2, "distance_m": 5090.5, "shape": "loop"},
     ],
     "assumptions": ["start at Lecco station"],
 }
@@ -95,7 +95,7 @@ def test_a_vote_on_a_card_without_stored_facts_still_renders():
     lines = render_message(
         "assistant", "ok", None, {"loop_ids": ["vv2-old"]}, '[{"route_id": "vv2-old"}]'
     )
-    assert lines[-1] == "- 👎 route #1 (facts not stored)"
+    assert lines[-1] == "- 👎 route 1 of the answer (facts not stored)"
 
 
 def test_stubs_replay_the_earlier_turns_and_leave_expect_empty():
@@ -119,7 +119,10 @@ def test_stubs_replay_the_earlier_turns_and_leave_expect_empty():
     review = stub["review"]
     assert review["votes"] == [
         {
-            "route": {"ordinal": 1, "distance_m": 7719.5, "ascent_m": 273.2},
+            "route": {
+                "position": 1,
+                "facts": {"ordinal": 1, "distance_m": 7719.5, "ascent_m": 273.2},
+            },
             "comment": "not shorter",
             "expected": None,
         }
@@ -165,9 +168,9 @@ def test_a_stub_carries_the_outing_as_the_model_read_it():
         },
     ]
     [stub] = downvote_stubs(messages)
-    assert stub["review"]["outing"] == {
-        "kind": "outing",
-        "activity": "hike",
-        "max_hours": 2,
-        "surface_exclusions": ["asphalt"],
-    }
+    outing = stub["review"]["outing"]
+    # The checked intent, not the raw jsonb: what eval_golden's keys address.
+    assert outing["activity"] == "hike"
+    assert outing["max_hours"] == 2
+    assert outing["surface_exclusions"] == ["asphalt"]
+    assert "near" not in outing

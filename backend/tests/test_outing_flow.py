@@ -215,9 +215,9 @@ async def test_a_drawn_turn_stores_each_cards_facts_for_feedback(db, planner):
     cards = results_of(events)["loops"]
     refs = [r for r in store.refs if r][-1]
     # A drawn id is gone after the next draw: the facts say which route it was.
-    assert [f["id"] for f in refs["loop_facts"]] == refs["loop_ids"]
+    assert len(refs["loop_facts"]) == len(refs["loop_ids"])  # parallel lists
     first = refs["loop_facts"][0]
     assert first["distance_m"] == cards[0]["distance_m"]
     assert first["ordinal"] == 1
-    assert not {"geometry", "profile", "spans", "start_vertex_id"} & first.keys()
+    assert not {"id", "geometry", "profile", "spans", "start_vertex_id"} & first.keys()
     assert refs["assumptions"] == results_of(events)["assumptions"]

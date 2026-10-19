@@ -11,9 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from chat.planner import card_facts
 from chat.sanitize import find_link
 from scripts.eval_golden import (
-    card_facts,
     check_answer,
     check_plan,
     outcome,
@@ -194,18 +194,21 @@ def test_tally_counts_marks_per_block() -> None:
     }
 
 
-def test_card_facts_keeps_scalars_and_drops_ids() -> None:
+def test_card_facts_keep_the_route_and_drop_ids_geometry_and_ranking() -> None:
     card = {
         "id": "r-1",
         "shape": "loop",
         "distance_m": 5090.5,
+        "surface": {"asphalt": 0.6, "gravel": 0.4},
         "car_free": False,
         "geometry": {"type": "LineString"},
-        "assumptions": ["start at the station"],
+        "start_vertex_id": 44240,
+        "score": 0.59,
     }
     assert card_facts(card) == {
         "shape": "loop",
         "distance_m": 5090.5,
+        "surface": {"asphalt": 0.6, "gravel": 0.4},
         "car_free": False,
     }
 

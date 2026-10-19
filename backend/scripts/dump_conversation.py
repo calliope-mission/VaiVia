@@ -45,7 +45,7 @@ from typing import Any
 import asyncpg
 
 from chat.composer import standing_load
-from chat.readback import describe
+from chat.readback import _km, describe  # noqa: PLC2701
 from core.pg import asyncpg_ssl
 from scripts.apply_migrations import load_database_url
 
@@ -83,42 +83,27 @@ ORDER BY m.created_at
 """
 
 
-def _jsonb(value: Any) -> dict | None:
-    """asyncpg returns jsonb as text (no codec registered); tolerate both."""
-    if value is None or isinstance(value, dict):
-        return value
-    try:
-        return json.loads(value)
-    except (TypeError, ValueError):
+def _jsonb(value: Any, kind: type = dict) -> Any:
+    """asyncpg returns jsonb/json as text (no codec registered); tolerate both.
+    Anything missing, malformed or of the wrong shape reads as an empty kind."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = None
+    return value if isinstance(value, kind) else kind()
+
+
+def voted_route(refs: dict[str, Any], route_id: str) -> tuple[int, dict | None] | None:
+    """Where the voted card sat in its answer (1-based) and its stored facts.
+    loop_facts is parallel to loop_ids; a turn from before it was stored has
+    the position only. None when the answer never showed that id."""
+    ids = refs.get("loop_ids") or []
+    if route_id not in ids:
         return None
-
-
-def _jsonb_list(value: Any) -> list:
-    """The json_agg column: text or a list, NULL when there is no row."""
-    if value is None or isinstance(value, list):
-        return value or []
-    try:
-        loaded = json.loads(value)
-    except (TypeError, ValueError):
-        return []
-    return loaded if isinstance(loaded, list) else []
-
-
-def _stored_routes(refs: Any) -> list[dict[str, Any]]:
-    facts = (_jsonb(refs) or {}).get("loop_facts") or []
-    return [f for f in facts if isinstance(f, dict)]
-
-
-def route_facts(refs: Any, route_id: str) -> dict[str, Any] | None:
-    """The stored facts of the card a vote named, without its id. A turn from
-    before loop_facts was stored still says WHICH card: its position."""
-    for facts in _stored_routes(refs):
-        if facts.get("id") == route_id:
-            return {k: v for k, v in facts.items() if k != "id"}
-    ids = (_jsonb(refs) or {}).get("loop_ids") or []
-    if route_id in ids:
-        return {"ordinal": ids.index(route_id) + 1, "facts": "not stored"}
-    return None
+    i = ids.index(route_id)
+    facts = refs.get("loop_facts") or []
+    return i + 1, facts[i] if i < len(facts) and isinstance(facts[i], dict) else None
 
 
 def _facts_line(facts: dict[str, Any]) -> str:
@@ -126,7 +111,7 @@ def _facts_line(facts: dict[str, Any]) -> str:
     if facts.get("ordinal") is not None:
         parts.append(f"#{facts['ordinal']}")
     if facts.get("distance_m") is not None:
-        parts.append(f"{facts['distance_m'] / 1000:.1f} km")
+        parts.append(_km(facts["distance_m"]))
     if facts.get("ascent_m") is not None:
         parts.append(f"+{facts['ascent_m']:.0f} m")
     for key in ("shape", "surface_dominant", "destination_name"):
@@ -135,20 +120,22 @@ def _facts_line(facts: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
-def render_downvote(vote: dict[str, Any], refs: Any) -> str:
+def _target(vote: dict[str, Any], refs: dict[str, Any]) -> str:
+    """What a vote judged, in words: the answer, or which route."""
+    if not vote.get("route_id"):
+        return "answer"
+    found = voted_route(refs, vote["route_id"])
+    if found is None:
+        return "route (not in this answer's results)"
+    position, facts = found
+    if facts is None:
+        return f"route {position} of the answer (facts not stored)"
+    return f"route {_facts_line(facts)}"
+
+
+def render_downvote(vote: dict[str, Any], refs: dict[str, Any]) -> str:
     """One thumbs-down -> one markdown line."""
-    route_id = vote.get("route_id") or ""
-    if not route_id:
-        target = "answer"
-    else:
-        facts = route_facts(refs, route_id)
-        if not facts:
-            target = "route (not in this answer's results)"
-        else:
-            target = f"route {_facts_line(facts)}"
-            if facts.get("facts") == "not stored":
-                target += " (facts not stored)"
-    line = f"- 👎 {target}"
+    line = f"- 👎 {_target(vote, refs)}"
     if vote.get("comment"):
         line += f" — wrong: {vote['comment']}"
     if vote.get("expected"):
@@ -169,7 +156,7 @@ def render_message(
         return lines
 
     lines.append(f"**assistant:** {content}")
-    data = _jsonb(intent) or {}
+    data = _jsonb(intent)
     subqueries = data.get("subqueries") or []
     if subqueries:
         kinds = ", ".join(s.get("kind", "?") for s in subqueries)
@@ -178,13 +165,25 @@ def render_message(
     if plan is not None:
         for row in describe(plan):
             lines.append(f"- {row['key']}: {row['value']}")
-    refs_data = _jsonb(refs) or {}
-    ids = (refs_data.get("loop_ids") or []) + (refs_data.get("trail_ids") or [])
+    refs = _jsonb(refs)
+    ids = (refs.get("loop_ids") or []) + (refs.get("trail_ids") or [])
     if ids:
         lines.append(f"- results: {', '.join(ids)}")
-    for vote in _jsonb_list(downvotes):
+    for vote in _jsonb(downvotes, list):
         lines.append(render_downvote(vote, refs))
     return lines
+
+
+def _vote_review(vote: dict[str, Any], refs: dict[str, Any]) -> dict[str, Any]:
+    route: Any = "answer"
+    if vote.get("route_id"):
+        found = voted_route(refs, vote["route_id"])
+        route = {"position": found[0], "facts": found[1]} if found is not None else None
+    return {
+        "route": route,
+        "comment": vote.get("comment"),
+        "expected": vote.get("expected"),
+    }
 
 
 def downvote_stubs(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -198,51 +197,31 @@ def downvote_stubs(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if message["role"] == "user":
             turns.append(message["content"])
             continue
-        votes = _jsonb_list(message.get("downvotes"))
+        votes = _jsonb(message.get("downvotes"), list)
         if not votes or not turns:
             continue
-        refs = message.get("result_refs")
-        standing = (_jsonb(message.get("intent")) or {}).get("standing")
-        plan = standing_load(standing)
-        outing = (standing or {}).get("outing") if isinstance(standing, dict) else None
-        review: dict[str, Any] = {
+        refs = _jsonb(message.get("result_refs"))
+        plan = standing_load(_jsonb(message.get("intent")).get("standing"))
+        review = {
             "plan": (
                 [f"{r['key']}: {r['value']}" for r in describe(plan)] if plan else []
             ),
             # describe() reads back the trail side only; an outing is the
             # request as the model read it — what "expect" is written against.
             "outing": (
-                {k: v for k, v in outing.items() if v not in (None, [], {})}
-                if isinstance(outing, dict)
+                plan.outing.model_dump(mode="json", exclude_none=True)
+                if plan and plan.outing
                 else None
             ),
             "answer": message["content"],
-            "routes": [
-                {k: v for k, v in facts.items() if k != "id"}
-                for facts in _stored_routes(refs)
-            ],
-            "assumptions": (_jsonb(refs) or {}).get("assumptions") or [],
-            "votes": [
-                {
-                    "route": (
-                        route_facts(refs, vote["route_id"])
-                        if vote.get("route_id")
-                        else "answer"
-                    ),
-                    "comment": vote.get("comment"),
-                    "expected": vote.get("expected"),
-                }
-                for vote in votes
-            ],
+            "routes": refs.get("loop_facts") or [],
+            "assumptions": refs.get("assumptions") or [],
+            "votes": [_vote_review(vote, refs) for vote in votes],
         }
-        stub: dict[str, Any] = {"id": f"fb-{message['id'][:8]}"}
-        if len(turns) == 1:
-            stub["question"] = turns[0]
-        else:
-            stub["turns"] = list(turns)
-        stub["expect"] = {}
-        stub["review"] = review
-        stubs.append(stub)
+        asked = {"question": turns[0]} if len(turns) == 1 else {"turns": list(turns)}
+        stubs.append(
+            {"id": f"fb-{message['id'][:8]}", **asked, "expect": {}, "review": review}
+        )
     return stubs
 
 
