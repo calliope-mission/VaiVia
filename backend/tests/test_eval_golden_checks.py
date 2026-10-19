@@ -12,7 +12,14 @@ from types import SimpleNamespace
 import pytest
 
 from chat.sanitize import find_link
-from scripts.eval_golden import card_facts, check_answer, outcome, select, tally
+from scripts.eval_golden import (
+    card_facts,
+    check_answer,
+    check_plan,
+    outcome,
+    select,
+    tally,
+)
 
 
 def test_a_markdown_link_is_found() -> None:
@@ -201,3 +208,12 @@ def test_card_facts_keeps_scalars_and_drops_ids() -> None:
         "distance_m": 5090.5,
         "car_free": False,
     }
+
+
+def test_a_plan_band_reads_about_two_hours_as_a_window() -> None:
+    expect = {"outing.max_hours": {"gte": 2, "lte": 3}}
+    for hours, ok in ((2.0, True), (3.0, True), (1.5, False), (3.5, False)):
+        plan = SimpleNamespace(
+            is_clarify=False, search=None, outing=SimpleNamespace(max_hours=hours)
+        )
+        assert (check_plan(expect, plan) == []) is ok, hours

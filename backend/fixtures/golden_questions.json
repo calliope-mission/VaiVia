@@ -642,7 +642,14 @@
   "id": "g61",
   "question": "a hike loop of about two hours from Lecco, no asphalt",
   "expect": {
-   "outing.max_hours": 2,
+   "outing.min_hours": {
+    "gte": 1.25,
+    "lte": 2
+   },
+   "outing.max_hours": {
+    "gte": 2,
+    "lte": 3
+   },
    "outing.surface_exclusions": [
     "asphalt"
    ]
@@ -760,5 +767,33 @@
     "Parco dei Colli"
    ]
   }
+ },
+ {
+  "id": "fb-c36ae299",
+  "question": "a hike loop of about two hours from Lecco, no asphalt",
+  "expect": {
+   "outing.activity": "hike",
+   "outing.shape": "loop",
+   "outing.min_hours": {
+    "gte": 1.25,
+    "lte": 2
+   },
+   "outing.max_hours": {
+    "gte": 2,
+    "lte": 3
+   },
+   "outing.start.name": "Lecco",
+   "outing.surface_exclusions": [
+    "asphalt"
+   ]
+  },
+  "expect_facts": {
+   "shape": "loop",
+   "distance_m": {
+    "gte": 4200,
+    "lte": 14500
+   }
+  },
+  "pack_run_id": "pack-parity"
  }
 ]

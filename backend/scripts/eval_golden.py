@@ -221,12 +221,13 @@ def check_plan(expected: dict[str, Any], plan: ComposedPlan) -> list[str]:
             elif isinstance(want, list):
                 if not set(want) <= set(got or []):
                     problems.append(f"{key}: want superset of {want}, got {got}")
-            elif isinstance(want, dict) and want.keys() & {"lt", "lte", "gt"}:
+            elif isinstance(want, dict) and want.keys() & {"lt", "lte", "gt", "gte"}:
                 ok = (
                     got is not None
                     and ("lt" not in want or got < want["lt"])
                     and ("lte" not in want or got <= want["lte"])
                     and ("gt" not in want or got > want["gt"])
+                    and ("gte" not in want or got >= want["gte"])
                 )
                 if not ok:
                     problems.append(f"{key}: want {want}, got {got}")
