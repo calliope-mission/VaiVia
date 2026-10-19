@@ -50,9 +50,9 @@ is graded by "expect_facts" bands against the pack named in "pack_run_id". An en
 "turns" instead of "question" is a CONVERSATION: each turn runs through the
 same extract -> compose -> apply_delta loop the orchestrator uses, the
 standing plan threading between turns, and the expectation addresses the
-final turn's plan. A numeric expectation may be {"lt": x} / {"lte": x} /
-{"gt": x} where a refinement's exact number is the model's to choose
-("shorter") but its direction is not.
+final turn's plan. A numeric expectation may be a band — any of {"lt": x},
+{"lte": x}, {"gt": x}, {"gte": x}, combined — where a refinement's exact
+number is the model's to choose ("shorter") but its direction is not.
 """
 
 import argparse
@@ -60,6 +60,7 @@ import asyncio
 import datetime
 import json
 import logging
+import operator
 import re
 import subprocess
 from pathlib import Path
@@ -75,6 +76,7 @@ from chat.composer import (
 )
 from chat.llm import OpenAIClient, results_to_json
 from chat.orchestrator import ChatOrchestrator, _answer_view  # noqa: SLF001
+from chat.planner import card_facts
 from chat.sanitize import find_link
 
 DATASET = Path(__file__).resolve().parent.parent / "fixtures" / "golden_questions.json"
@@ -94,6 +96,25 @@ PACK_DIR = Path(
 )
 
 
+#: Band operators, shared by the plan and the facts checks.
+BAND_OPS = {
+    "lt": operator.lt,
+    "lte": operator.le,
+    "gt": operator.gt,
+    "gte": operator.ge,
+}
+
+
+def is_band(want: Any) -> bool:
+    return isinstance(want, dict) and bool(want.keys() & BAND_OPS.keys())
+
+
+def in_band(want: dict[str, Any], got: Any) -> bool:
+    return got is not None and all(
+        BAND_OPS[op](got, bound) for op, bound in want.items() if op in BAND_OPS
+    )
+
+
 def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
     """Band checks over the FIRST drawn card — distance, ascent, surface
     shares, ends-at kind, car-free — the planner's honesty, measured."""
@@ -106,15 +127,8 @@ def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
         got: Any = card
         for part in key.split("."):
             got = got.get(part) if isinstance(got, dict) else None
-        if isinstance(want, dict) and want.keys() & {"lt", "lte", "gt", "gte"}:
-            ok = (
-                got is not None
-                and ("lt" not in want or got < want["lt"])
-                and ("lte" not in want or got <= want["lte"])
-                and ("gt" not in want or got > want["gt"])
-                and ("gte" not in want or got >= want["gte"])
-            )
-            if not ok:
+        if is_band(want):
+            if not in_band(want, got):
                 problems.append(f"facts {key}: want {want}, got {got}")
         elif isinstance(want, list):
             if got not in want:
@@ -122,15 +136,6 @@ def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
         elif got != want:
             problems.append(f"facts {key}: want {want}, got {got}")
     return problems
-
-
-def card_facts(card: dict[str, Any]) -> dict[str, Any]:
-    """The first card's scalar facts, the fields expect_facts can band."""
-    return {
-        key: value
-        for key, value in card.items()
-        if isinstance(value, str | int | float | bool) and key not in {"id", "route_id"}
-    }
 
 
 def outcome(plan: ComposedPlan, results: dict[str, Any]) -> dict[str, str]:
@@ -221,15 +226,8 @@ def check_plan(expected: dict[str, Any], plan: ComposedPlan) -> list[str]:
             elif isinstance(want, list):
                 if not set(want) <= set(got or []):
                     problems.append(f"{key}: want superset of {want}, got {got}")
-            elif isinstance(want, dict) and want.keys() & {"lt", "lte", "gt", "gte"}:
-                ok = (
-                    got is not None
-                    and ("lt" not in want or got < want["lt"])
-                    and ("lte" not in want or got <= want["lte"])
-                    and ("gt" not in want or got > want["gt"])
-                    and ("gte" not in want or got >= want["gte"])
-                )
-                if not ok:
+            elif is_band(want):
+                if not in_band(want, got):
                     problems.append(f"{key}: want {want}, got {got}")
             elif got != want:
                 problems.append(f"{key}: want {want}, got {got}")

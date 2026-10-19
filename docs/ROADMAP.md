@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | E2 done; E3 waits for beta use. Pending: asphalt_share on the card, then pin it lte 0.05 on fb-c36ae299 and g61 |
+| `plans/evals.md` | todo | E2 done; E3 waits for beta use. Pending, owner's call: the planner fix for literal no-asphalt, then pin surface.asphalt lte 0.05 on fb-c36ae299 and g61 |
 
 ### beta-hardening
 
