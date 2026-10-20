@@ -32,7 +32,12 @@ def document_rows(document: dict) -> dict[str, Any]:
     identity = document["identity"]
     measures = document["measures"]
     difficulty = document["difficulty"]
-    generation = document.get("provenance", {}).get("generation") or {}
+    provenance = document.get("provenance", {})
+    generation = provenance.get("generation") or {}
+    destination = generation.get("destination") or {}
+    divergence = document.get("divergence") or {}
+    categories = document.get("categories") or {}
+    terminals = document.get("terminals") or []
     quality = document["quality"]
 
     route = {
@@ -53,8 +58,8 @@ def document_rows(document: dict) -> dict[str, Any]:
             "operator": identity.get("operator"),
             "regions": identity.get("regions") or [],
             "osm_relation_id": identity.get("osm_relation_id"),
-            "destination_name": (generation.get("destination") or {}).get("name"),
-            "destination_kind": (generation.get("destination") or {}).get("kind"),
+            "destination_name": destination.get("name"),
+            "destination_kind": destination.get("kind"),
             "distance_m": measures["distance_m"],
             "ascent_m": measures["ascent_m"],
             "descent_m": measures["descent_m"],
@@ -85,7 +90,7 @@ def document_rows(document: dict) -> dict[str, Any]:
             # from build N wearing a file from build N-1 fails visibly
             # instead of serving another build's shape under this id.
             "schema_version": document["schema_version"],
-            "doc_run_id": document.get("provenance", {}).get("run_id"),
+            "doc_run_id": provenance.get("run_id"),
             # Schema 2.0 selection fields: which direction this document
             # walks, its sibling, the corridor it shares with siblings from
             # its terminal, why a broken route is broken, and the class
@@ -95,18 +100,16 @@ def document_rows(document: dict) -> dict[str, Any]:
             # 2.1: of a direction pair, suggest the steep-up walk.
             "recommended": document.get("recommended"),
             "continuity_reason": (document.get("continuity") or {}).get("reason"),
-            "divergence_vertex": (document.get("divergence") or {}).get("vertex_id"),
-            "approach_m": (document.get("divergence") or {}).get("approach_m"),
+            "divergence_vertex": divergence.get("vertex_id"),
+            "approach_m": divergence.get("approach_m"),
             "terminals_reachable": sum(
-                1 for term in document.get("terminals") or [] if term.get("reachable")
+                1 for term in terminals if term.get("reachable")
             ),
-            "terminals_total": len(document.get("terminals") or []),
-            "distance_class": (document.get("categories") or {}).get("distance_class"),
-            "climb_class": (document.get("categories") or {}).get("climb_class"),
-            "difficulty_class": (document.get("categories") or {}).get(
-                "difficulty_class"
-            ),
-            "surface_class": (document.get("categories") or {}).get("surface_class"),
+            "terminals_total": len(terminals),
+            "distance_class": categories.get("distance_class"),
+            "climb_class": categories.get("climb_class"),
+            "difficulty_class": categories.get("difficulty_class"),
+            "surface_class": categories.get("surface_class"),
         },
     }
 
@@ -141,7 +144,6 @@ def document_rows(document: dict) -> dict[str, Any]:
     # FIRST terminal — the one a loop leaves from, a traverse's A end — and
     # carries the second's reachability as properties, not as a second
     # :Start, until a query needs it.
-    terminals = document.get("terminals") or []
     # Anchor on the first REACHABLE terminal: 106 live traverses had an
     # unreachable A end and a reachable B end, and anchoring on [0] blindly
     # gave them a nameless, seasonless :Start while the real trailhead — the

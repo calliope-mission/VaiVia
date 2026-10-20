@@ -37,11 +37,11 @@ def mini_loops(edges: list[WalkedEdge], within_m: float) -> list[Finding]:
     # vertex -> (steps completed when last standing there, distance there)
     last_seen: dict[int, tuple[int, float]] = {}
     for i, edge in enumerate(edges):
-        start_v = edge.source if edge.forward else edge.target
+        start_v = edge.start_vertex
         if start_v is not None:
             last_seen.setdefault(start_v, (i, travelled))
         travelled += edge.length_m
-        end_v = edge.target if edge.forward else edge.source
+        end_v = edge.end_vertex
         if end_v is None:
             continue
         seen = last_seen.get(end_v)

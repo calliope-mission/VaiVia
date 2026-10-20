@@ -27,8 +27,11 @@ one ships.
 
 from __future__ import annotations
 
+import bisect
 from collections.abc import Iterable, Sequence
 from typing import Any, NamedTuple
+
+from vaivia_routes.ids import sibling_id
 
 # 2.1: adds `recommended` — which of a direction pair to suggest (the
 # steep-up gentle-descent rule, owner-ratified 2026-08-27). Additive, so a
@@ -83,18 +86,18 @@ SAC_ORDER = [
 ]
 
 
+_DISTANCE_LABELS = (
+    "0 short (<3 km)",
+    "1 half-day (3-6 km)",
+    "2 day (6-10 km)",
+    "3 long (10-15 km)",
+    "4 very long (>15 km)",
+)
+
+
 def distance_class(distance_m: float) -> str:
     """The distance category, leading digit so a legend sorts."""
-    km = distance_m / 1000.0
-    if km < DISTANCE_CUTS_KM[0]:
-        return "0 short (<3 km)"
-    if km < DISTANCE_CUTS_KM[1]:
-        return "1 half-day (3-6 km)"
-    if km < DISTANCE_CUTS_KM[2]:
-        return "2 day (6-10 km)"
-    if km < DISTANCE_CUTS_KM[3]:
-        return "3 long (10-15 km)"
-    return "4 very long (>15 km)"
+    return _DISTANCE_LABELS[bisect.bisect_right(DISTANCE_CUTS_KM, distance_m / 1000.0)]
 
 
 def climb_class(ascent_m: float | None) -> str:
@@ -168,14 +171,6 @@ def surface_class(dominant_surface: str | None) -> str:
     if dominant_surface in _UNPAVED:
         return "2 unpaved"
     return "3 other"
-
-
-def sibling_route_id(route_id: str) -> str | None:
-    """The other direction's id (delegates to vaivia_routes.ids; re-exported
-    here so document assembly has one import)."""
-    from vaivia_routes.ids import sibling_id
-
-    return sibling_id(route_id)
 
 
 class Span(NamedTuple):
@@ -338,6 +333,8 @@ def build_document(
     surface = shares(surface_spans)
     sac_spans = list(sac_spans)
     difficulty = shares(sac_spans)
+    sac_max = exigent_grade(sac_spans, SAC_ORDER)
+    surface_dominant = dominant(surface)
     return {
         "schema_version": SCHEMA_VERSION,
         "id": route_id,
@@ -358,12 +355,12 @@ def build_document(
             # duration is deliberately absent: see the module docstring.
         },
         "profile": profile,
-        "surface": {"distribution": surface, "dominant": dominant(surface)},
+        "surface": {"distribution": surface, "dominant": surface_dominant},
         "difficulty": {
             # character: the label a route wears. exigent: what you must be
             # able to handle. Both true, both carried (owner rule 2026-08-20).
             "sac_scale": significant_grade(sac_spans, SAC_ORDER),
-            "sac_max": exigent_grade(sac_spans, SAC_ORDER),
+            "sac_max": sac_max,
             "graded_share": graded_share(sac_spans, SAC_ORDER),
             "distribution": difficulty,
             "rule": "sac_scale: hardest grade covering at least 5% of the "
@@ -381,7 +378,7 @@ def build_document(
         # contract §5); its sibling's id from day one, so the :rev documents
         # land as pure additions.
         "direction": direction,
-        "reverse_of": sibling_route_id(route_id),
+        "reverse_of": sibling_id(route_id),
         # Of a direction pair, the one to suggest: the steep side UP, the
         # gentle side down (owner rule 2026-08-27, computed from the
         # profile's climbing gradients). Null when the route is undirected,
@@ -391,8 +388,8 @@ def build_document(
         "categories": {
             "distance_class": distance_class(distance_m),
             "climb_class": climb_class(ascent_m),
-            "difficulty_class": difficulty_class(exigent_grade(sac_spans, SAC_ORDER)),
-            "surface_class": surface_class(dominant(surface)),
+            "difficulty_class": difficulty_class(sac_max),
+            "surface_class": surface_class(surface_dominant),
         },
         "divergence": divergence,
         "places": places,

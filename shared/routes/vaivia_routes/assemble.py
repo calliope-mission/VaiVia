@@ -59,6 +59,16 @@ class WalkedEdge(NamedTuple):
     source: int | None = None
     target: int | None = None
 
+    @property
+    def start_vertex(self) -> int | None:
+        """The vertex the walk enters this edge at."""
+        return self.source if self.forward else self.target
+
+    @property
+    def end_vertex(self) -> int | None:
+        """The vertex the walk leaves this edge at."""
+        return self.target if self.forward else self.source
+
 
 class Assembled(NamedTuple):
     coords: list[Coord]
@@ -133,9 +143,7 @@ def profile(edges: list[WalkedEdge]) -> dict[str, list[float]] | None:
         series = edge.profile_m if edge.forward else list(reversed(edge.profile_m))
         step = edge.length_m / max(len(series) - 1, 1)
         start_index = 1 if distances else 0  # shared vertex: sample once
-        for i, z in enumerate(series):
-            if i < start_index:
-                continue
+        for i, z in enumerate(series[start_index:], start=start_index):
             distances.append(round(travelled + i * step, 1))
             elevations.append(round(z, 1))
         travelled += edge.length_m
@@ -220,8 +228,7 @@ def assert_connected(edges: list[WalkedEdge]) -> None:
     (the pgRouting path) cannot be checked and pass.
     """
     for i, (a, b) in enumerate(itertools.pairwise(edges)):
-        a_end = a.target if a.forward else a.source
-        b_start = b.source if b.forward else b.target
+        a_end, b_start = a.end_vertex, b.start_vertex
         if a_end is None or b_start is None:
             continue
         if a_end != b_start:

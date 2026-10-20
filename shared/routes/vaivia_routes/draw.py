@@ -10,11 +10,9 @@ from __future__ import annotations
 
 import itertools
 
-from vaivia_routes.assemble import WalkedEdge, strict_return
+from vaivia_routes.assemble import Coord, WalkedEdge, strict_return
 from vaivia_routes.loops import ring_points
 from vaivia_routes.network import Network
-
-Coord = tuple[float, float]
 
 
 def draw_loop(
