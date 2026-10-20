@@ -111,11 +111,12 @@ From S4 (`pipeline/`, owner's call):
   memoised `terminal_for_point`, and the notebook profile (would change it).
 
 From S5 (`backend/`, owner's call):
-- Bug: `OpenAIClient._answer_usage` is one value for the whole app, so two
-  answers streaming at once can swap token counts before the ledger reads them.
-  Return usage per call.
-- Bug: `/trails/semantic-search` calls OpenAI embeddings with no quota check;
-  the gateway pre-checks quota for `/chat` only.
+- ~~Bug: shared answer-usage counter~~ — fixed on `fix/cost-caps`: each turn
+  passes its own `Usage` into `stream_answer`.
+- ~~Bug: `/trails/semantic-search` with no quota check~~ — fixed on
+  `fix/cost-caps`: it requires the user and runs `check_quota` first (429).
+  Still open: embedding tokens are not recorded in the ledger (chat's theme
+  embedding neither).
 - `scripts/eval_golden.py` re-implements the turn planning and ignores
   `envelope.reset`; one `plan_turn()` in composer would change eval scores for
   reset turns.

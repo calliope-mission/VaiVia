@@ -38,10 +38,17 @@ class LLMClient(Protocol):
     ) -> PlanResult: ...
 
     def stream_answer(
-        self, message: str, results_json: str, history: list[dict[str, str]]
-    ) -> AsyncIterator[str]: ...
-
-    def last_answer_usage(self) -> Usage: ...
+        self,
+        message: str,
+        results_json: str,
+        history: list[dict[str, str]],
+        usage: Usage,
+    ) -> AsyncIterator[str]:
+        """Stream the answer; fill `usage` (the caller's own record) when the
+        provider reports it. Per call, never on the client: one client serves
+        every concurrent chat, and a shared field let two streams swap counts
+        before the ledger read them."""
+        ...
 
 
 class OpenAIClient:
@@ -54,7 +61,6 @@ class OpenAIClient:
         self._client = AsyncOpenAI(api_key=api_key or settings.openai_api_key)
         self._intent_model = settings.intent_model
         self._answer_model = settings.answer_model
-        self._answer_usage = Usage()
         # Built once: ~18 ms of event-loop time per turn otherwise.
         self._plan_schema = to_strict_schema(PlanEnvelope)
 
@@ -100,9 +106,12 @@ class OpenAIClient:
         return PlanResult(envelope=PlanEnvelope.model_validate_json(raw), usage=usage)
 
     async def stream_answer(
-        self, message: str, results_json: str, history: list[dict[str, str]]
+        self,
+        message: str,
+        results_json: str,
+        history: list[dict[str, str]],
+        usage: Usage,
     ) -> AsyncIterator[str]:
-        self._answer_usage = Usage()
         stream = await self._client.chat.completions.create(
             model=self._answer_model,
             messages=[
@@ -117,17 +126,12 @@ class OpenAIClient:
         )
         async for chunk in stream:
             if chunk.usage is not None:
-                self._answer_usage = Usage(
-                    input_tokens=chunk.usage.prompt_tokens or 0,
-                    output_tokens=chunk.usage.completion_tokens or 0,
-                )
+                usage.input_tokens = chunk.usage.prompt_tokens or 0
+                usage.output_tokens = chunk.usage.completion_tokens or 0
             for choice in chunk.choices:
                 delta = choice.delta.content
                 if delta:
                     yield delta
-
-    def last_answer_usage(self) -> Usage:
-        return self._answer_usage
 
 
 def results_to_json(payload: Any) -> str:

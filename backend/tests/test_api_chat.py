@@ -19,12 +19,12 @@ class StubLLM:
             usage=Usage(10, 5),
         )
 
-    async def stream_answer(self, message, results_json, history) -> AsyncIterator[str]:
+    async def stream_answer(
+        self, message, results_json, history, usage
+    ) -> AsyncIterator[str]:
         yield "Lago "
         yield "Loop."
-
-    def last_answer_usage(self) -> Usage:
-        return Usage(20, 10)
+        usage.input_tokens, usage.output_tokens = 20, 10
 
 
 @pytest.fixture

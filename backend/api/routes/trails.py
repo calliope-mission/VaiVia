@@ -8,7 +8,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from api.deps import DbDep, EmbedderDep
+from api.deps import DbDep, EmbedderDep, StoreDep, UserDep
 from api.models import (
     GeoJsonGeometry,
     ScoredTrail,
@@ -20,6 +20,7 @@ from api.models import (
     TrailSearchResponse,
     TrailSummary,
 )
+from chat.orchestrator import QuotaExceeded, check_quota
 from graph.trails import embedded_trail_count, search_params
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,11 @@ async def search_trails(request: TrailSearchRequest, db: DbDep) -> TrailSearchRe
 
 @router.post("/semantic-search", response_model=SemanticSearchResponse)
 async def semantic_search(
-    request: SemanticSearchRequest, db: DbDep, embedder: EmbedderDep
+    request: SemanticSearchRequest,
+    db: DbDep,
+    embedder: EmbedderDep,
+    store: StoreDep,
+    user_id: UserDep,
 ) -> SemanticSearchResponse:
     """Free-text similarity search over trail descriptions.
 
@@ -48,7 +53,17 @@ async def semantic_search(
     parameter — it never becomes Cypher. While the index is unpopulated the
     endpoint refuses with 503 rather than returning an empty list, so "not set
     up yet" can never be mistaken for "no matching trails" (docs/decisions.md).
+
+    Embedding the query is an OpenAI call, so the user's daily cap is checked
+    first, exactly as /chat checks it (429 once spent).
     """
+    try:
+        await check_quota(store, user_id)
+    except QuotaExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="Daily usage limit reached. It resets at midnight UTC.",
+        ) from exc
     embedded = await embedded_trail_count(db)
     if not embedded:
         raise HTTPException(
