@@ -18,9 +18,9 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
 
 ## Steps
 
-- [ ] S0 permissions for automatic PRs, merges, `supabase db push` and
-      releases, plus a minimal `CLAUDE.md`. Blocked: Claude may not change its
-      own permissions or instructions; the owner applies it.
+- [x] S0 minimal `CLAUDE.md` (28 lines), rules moved to `docs/decisions.md`,
+      `VaiVia` output style, permissions: PR/merge/tag/release/`supabase db push`
+      allowed, `git push` and config edits ask (owner, 2026-10-20).
 - [x] S1 `shared/routes/` (parity 627/627 against the full pack)
 - [ ] S2 `infra/`
 - [ ] S3 `gateway/`
