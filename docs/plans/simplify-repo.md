@@ -1,7 +1,7 @@
 ---
 status: active
 step: beta-hardening
-next: S2 infra/ on chore/simplify-infra
+next: S3 gateway/ on chore/simplify-gateway
 ---
 
 # Simplify the repo
@@ -29,7 +29,8 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
 - [x] D `docs/` (owner, 2026-10-20): every doc checked against the code. `plan.md`
       cut to doctrine (phases live in `docs/plans/`), catalogue-era docs cut to
       what code still cites, README rewritten. Branch `docs/simplify-docs`.
-- [ ] S2 `infra/`
+- [x] S2 `infra/`: one env-file reader (`infra/lib.sh`), compose anchors
+      (`docker compose config` unchanged), deploy pulls the images it skipped
 - [ ] S3 `gateway/`
 - [ ] S4 `pipeline/`
 - [ ] S5 `backend/`
@@ -60,6 +61,17 @@ From S1b (`shared/routes`, owner's call):
 - `pack.ragged()` is used only by tests; the exporter builds offsets itself.
 - `assemble()` could call `document.graded_share()`, but that rounds to 4 places
   and changes the card value.
+
+From S2 (`infra/`, owner's call):
+- Retire `tunnel-quick`: the profile, `laptop-publish.sh` and the deploy branch.
+  Deleting a file needs the owner's yes.
+- Pin `neo4j:5.26.29-community` in the base compose file, so dev uses the same
+  image as the hand-seeded GDS jar (changes the dev image).
+- One `compose()` for `deploy.sh` and `backup.sh` needs `MSYS_NO_PATHCONV` scoped
+  to the Neo4j dump only; verify with one manual laptop backup first.
+- Backend and pipeline Dockerfiles: copy `shared/routes/pyproject.toml` before
+  `uv sync`, so a route edit does not reinstall numpy and scipy.
+- `check.sh` could run the four areas in parallel.
 
 ## Decisions
 - S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;

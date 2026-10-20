@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of what cannot be regenerated (docs/plan.md, "Backups"):
+# Nightly backup of what cannot be regenerated (docs/plan.md, "Backups, restore, rollback"):
 #   - PostGIS: the network, places, curated routes — everything the pipeline
 #     and the agent improve. The value of the product.
 #   - Supabase `public`: conversations, ledger, quotas, favorites, feedback.
@@ -39,9 +39,8 @@ if [ -n "${BACKUP_ENV_FILE:-}" ]; then
   set +a
 fi
 
-value() {
-  grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | sed -e 's/[[:space:]]#.*$//' -e 's/^"//' -e 's/"$//' -e 's/\r$//' || true
-}
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # A host path docker can bind-mount (Windows needs C:\..., not /c/...).
 host_path() {

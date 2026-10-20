@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# The laptop beta's last step: point the frontend on Cloudflare Pages at the
-# current quick-tunnel address and publish it (docs/deploy.md, "Laptop beta").
+# The old laptop beta's last step (FRONT_DOOR=tunnel-quick, before vaivia.dev):
+# point the frontend on Cloudflare Pages at the current quick-tunnel address
+# and publish it. With the named tunnel, Pages builds from git instead.
 #
 #   infra/laptop-publish.sh            from the repo root, after deploy.sh
 #
@@ -18,9 +19,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ENV_FILE="${VAIVIA_ENV_FILE:?set VAIVIA_ENV_FILE to the laptop prod env file}"
 
-value() {
-  grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | sed -e 's/[[:space:]]#.*$//' -e 's/^"//' -e 's/"$//' || true
-}
+# shellcheck source=lib.sh
+. "$ROOT/infra/lib.sh"
 
 PROJECT="$(value PAGES_PROJECT)"
 SB_URL="$(value NEXT_PUBLIC_SUPABASE_URL)"
@@ -42,11 +42,8 @@ URL="$(docker compose -f "$ROOT/infra/docker-compose.yml" -f "$ROOT/infra/compos
 
 # A fresh address takes a moment to reach DNS; publishing before it answers
 # ships a frontend that cannot reach its own gateway.
-for _ in $(seq 1 30); do
-  curl -fsS -o /dev/null --max-time 5 "$URL/healthz" && break
-  sleep 3
-done
-curl -fsS -o /dev/null --max-time 5 "$URL/healthz" \
+curl -fsS -o /dev/null --max-time 5 --retry 30 --retry-delay 3 --retry-all-errors \
+  "$URL/healthz" \
   || { echo "laptop-publish: $URL/healthz does not answer" >&2; exit 1; }
 echo "gateway: $URL"
 

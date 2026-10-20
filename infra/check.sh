@@ -34,7 +34,9 @@ areas_of() {
   while IFS= read -r path; do
     case "$path" in
       backend/*) touched+=" backend" ;;
-      pipeline/* | shared/*) touched+=" pipeline" ;;
+      pipeline/*) touched+=" pipeline" ;;
+      # shared/routes: the pipeline runs its tests; the backend imports it.
+      shared/*) touched+=" pipeline backend" ;;
       gateway/*) touched+=" gateway" ;;
       frontend/*) touched+=" frontend" ;;
     esac
@@ -48,10 +50,6 @@ if [ ${#areas[@]} -eq 0 ]; then
   else
     base="$(git merge-base HEAD origin/develop 2>/dev/null || echo HEAD)"
     changed="$( { git diff --name-only "$base"; git ls-files --others --exclude-standard; } )"
-  fi
-  # shared/routes is also the backend's path dependency.
-  if printf '%s\n' "$changed" | grep -q '^shared/'; then
-    changed+=$'\nbackend/'
   fi
   mapfile -t areas < <(printf '%s\n' "$changed" | areas_of)
 fi
