@@ -1,7 +1,7 @@
 """Planner invariants: the F2 review rules as pure functions. Detect-only.
 
 These replace the QGIS review for a route a user sees seconds after asking
-(docs/route-design.md, decision 1; docs/plan.md Phase 10 F2). Each detector
+(docs/route-design.md, decision 1; docs/plans/planner-themes.md F2). Each detector
 returns findings; the caller decides what a finding means, because every
 tolerance here is still unmeasured — the rule ships detect-only until the
 distribution is read, like every other tolerance in this project.

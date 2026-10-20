@@ -34,7 +34,7 @@ import json
 import uuid
 from pathlib import Path
 
-from vaivia_routes.ids import DIRECTED_SHAPES, forward_is_stored, route_id
+from vaivia_routes.ids import direction_of, route_id
 
 from core import connect
 from export.document import Span, build_document, published
@@ -387,9 +387,7 @@ def emit(
     # This document describes the STORED orientation — whichever way the
     # mapper drew it. Its direction label says which of the pair that is,
     # from geometry alone.
-    direction = None
-    if shape in DIRECTED_SHAPES:
-        direction = "fwd" if forward_is_stored(coordinate_pieces[0]) else "rev"
+    direction = direction_of(coordinate_pieces[0], shape)
 
     def one_document(
         doc_direction: str | None,

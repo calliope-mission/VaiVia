@@ -30,8 +30,8 @@ from pathlib import Path
 import pytest
 
 from vaivia_routes.assemble import assemble, assert_connected
-from vaivia_routes.draw import draw_loop, draw_out_and_back, draw_strict_out_and_back
-from vaivia_routes.ids import DIRECTED_SHAPES, forward_is_stored, route_id
+from vaivia_routes.draw import draw_loop, draw_to
+from vaivia_routes.ids import direction_of, route_id
 from vaivia_routes.network import Network
 from vaivia_routes.pack import load
 
@@ -64,22 +64,16 @@ def test_the_pack_engine_reproduces_all_catalogue_ids():
                 ask["target_m"],
                 ask["seed"],
             )
-        elif ask["shape"] == "out_and_back":
-            walked = draw_strict_out_and_back(
-                net, start, vertex_index[ask["destination_vertex"]]
-            )
         else:
-            walked = draw_out_and_back(
-                net, start, vertex_index[ask["destination_vertex"]]
+            walked = draw_to(
+                net, start, vertex_index[ask["destination_vertex"]], ask["shape"]
             )
         if walked is None:
             mismatches.append(f"{ask['route_id']}: nothing drawn")
             continue
         assert_connected(walked)
         facts = assemble(walked)
-        direction = "fwd"
-        if ask["shape"] in DIRECTED_SHAPES:
-            direction = "fwd" if forward_is_stored(facts.coords) else "rev"
+        direction = direction_of(facts.coords, ask["shape"]) or "fwd"
         minted = route_id([facts.coords], ask["shape"], direction)
         if minted != ask["route_id"]:
             mismatches.append(f"{ask['route_id']}: drew {minted}")

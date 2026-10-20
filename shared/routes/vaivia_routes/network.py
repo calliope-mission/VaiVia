@@ -51,8 +51,6 @@ class Network:
     pack: Pack
     activity: str
     # the full arc list, lexsorted by (row, col, cost)
-    rows: np.ndarray
-    cols: np.ndarray
     data: np.ndarray
     arc_edge: np.ndarray  # per arc: edge index
     arc_forward: np.ndarray  # per arc: walked u→v?
@@ -100,8 +98,6 @@ class Network:
         return cls(
             pack=pack,
             activity=activity,
-            rows=rows,
-            cols=cols,
             data=data,
             arc_edge=arc_edge[order],
             arc_forward=arc_forward[order],
@@ -135,31 +131,22 @@ class Network:
         out-and-back needs so the way home is legal (`draw_strict_out_and_back`'s
         filter).
         """
-        graph, graph_arc = self.graph, self.graph_arc
-        if penalised or two_way_only:
-            # Re-reduce only the pairs an adjusted arc belongs to — the
-            # rest of the CSR keeps its cheapest arc as built.
-            affected = np.zeros(len(self.data), dtype=bool)
-            pen = None
-            if penalised:
-                pen = np.isin(self.arc_edge, np.fromiter(penalised, dtype=np.int64))
-                affected |= pen
-            banned = self._one_way_arcs() if two_way_only else None
-            if banned is not None:
-                affected |= banned
-            gdata = graph.data.copy()
-            garc = graph_arc.copy()
-            for pair in np.unique(self.arc_group[affected]):
-                lo, hi = self.pair_start[pair], self.pair_start[pair + 1]
-                costs = self.data[lo:hi].copy()
-                if pen is not None:
-                    costs[pen[lo:hi]] *= factor
-                if banned is not None:
-                    costs[banned[lo:hi]] = np.inf
-                k = int(costs.argmin())
-                gdata[pair], garc[pair] = costs[k], lo + k
-            graph = csr_array((gdata, graph.indices, graph.indptr), shape=graph.shape)
-            graph_arc = garc
+        # Start from the two-way-only reduction when asked: it is the same
+        # for every call, so it is built once per network.
+        if two_way_only:
+            gdata, garc = self._two_way_base()
+            banned = self._one_way_arcs()
+        else:
+            gdata, garc = self.graph.data, self.graph_arc
+            banned = None
+        if penalised:
+            pen = np.isin(self.arc_edge, np.fromiter(penalised, dtype=np.int64))
+            gdata, garc = self._rereduce(gdata, garc, pen, pen, banned, factor)
+        graph, graph_arc = self.graph, garc
+        if gdata is not self.graph.data:
+            graph = csr_array(
+                (gdata, graph.indices, graph.indptr), shape=self.graph.shape
+            )
         dist, predecessors = dijkstra(graph, indices=source, return_predecessors=True)
         if target != source and (
             predecessors[target] < 0 or not np.isfinite(dist[target])
@@ -193,6 +180,41 @@ class Network:
         d2 = (kx * (vlon - lon)) ** 2 + (METRES_PER_DEG_LAT * (vlat - lat)) ** 2
         return int(idx[d2.argmin()])
 
+    def _rereduce(
+        self,
+        gdata: np.ndarray,
+        garc: np.ndarray,
+        affected: np.ndarray,
+        pen: np.ndarray | None,
+        banned: np.ndarray | None,
+        factor: float,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Copies of (gdata, garc) with the pairs an adjusted arc belongs
+        to re-reduced: penalised arcs cost ×factor, banned arcs are gone.
+        The rest of the CSR keeps its cheapest arc as built."""
+        gdata, garc = gdata.copy(), garc.copy()
+        for pair in np.unique(self.arc_group[affected]):
+            lo, hi = self.pair_start[pair], self.pair_start[pair + 1]
+            costs = self.data[lo:hi].copy()
+            if pen is not None:
+                costs[pen[lo:hi]] *= factor
+            if banned is not None:
+                costs[banned[lo:hi]] = np.inf
+            k = int(costs.argmin())
+            gdata[pair], garc[pair] = costs[k], lo + k
+        return gdata, garc
+
+    def _two_way_base(self) -> tuple[np.ndarray, np.ndarray]:
+        """The CSR data and slot→arc map with one-way arcs removed
+        (cached per network; callers copy before changing it)."""
+        base = self._cache.get("two_way")
+        if base is None:
+            banned = self._one_way_arcs()
+            base = self._cache["two_way"] = self._rereduce(
+                self.graph.data, self.graph_arc, banned, None, banned, 1.0
+            )
+        return base
+
     def _one_way_arcs(self) -> np.ndarray:
         """Per arc: its edge is NOT legal both ways (cached per network)."""
         banned = self._cache.get("one_way")
@@ -222,18 +244,19 @@ class Network:
         def opt(x: float) -> float | None:
             return None if math.isnan(x) else float(x)
 
+        offsets, lon, lat = p["geom_offsets"], p["geom_lon"], p["geom_lat"]
+        ele = p["geom_ele"]
         out = []
         for i, forward in steps:
-            profile = p.edge_profile(i)
+            lo, hi = offsets[i], offsets[i + 1]
+            profile = ele[lo:hi].tolist()
             out.append(
                 WalkedEdge(
                     edge_id=int(p["edge_id"][i]),
                     forward=forward,
                     length_m=float(p["edge_length_m"][i]),
-                    coords=[(float(x), float(y)) for x, y in p.edge_geometry(i)],
-                    profile_m=(
-                        None if np.isnan(profile).any() else [float(z) for z in profile]
-                    ),
+                    coords=list(zip(lon[lo:hi].tolist(), lat[lo:hi].tolist())),
+                    profile_m=None if any(map(math.isnan, profile)) else profile,
                     ascent_m=opt(p["edge_ascent_m"][i]),
                     descent_m=opt(p["edge_descent_m"][i]),
                     surface=tables["edge_surface"][i],

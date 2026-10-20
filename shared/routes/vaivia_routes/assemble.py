@@ -27,8 +27,7 @@ from vaivia_routes.document import (
     shares,
     significant_grade,
 )
-
-Coord = tuple[float, float]
+from vaivia_routes.ids import Coord
 
 # What counts as off-road. The ways a walker calls "trail" — everything else in
 # WALKABLE_HIGHWAYS (residential, service, tertiary...) is road that trails
