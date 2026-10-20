@@ -11,10 +11,16 @@ import hashlib
 from typing import Protocol
 
 from core.config import get_settings
+from core.usage import Usage
 
 
 class Embedder(Protocol):
-    async def embed_texts(self, texts: list[str]) -> list[list[float]]: ...
+    async def embed_texts(
+        self, texts: list[str], usage: Usage | None = None
+    ) -> list[list[float]]:
+        """Embed `texts`; add the tokens spent to `usage` (the caller's own
+        record) when given. The offline job passes none: it bills no user."""
+        ...
 
 
 class OpenAIEmbedder:
@@ -28,7 +34,9 @@ class OpenAIEmbedder:
         self._model = settings.embedding_model
         self._dimensions = settings.embedding_dimensions
 
-    async def embed_texts(self, texts: list[str]) -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], usage: Usage | None = None
+    ) -> list[list[float]]:
         if not texts:
             return []
         response = await self._client.embeddings.create(
@@ -36,6 +44,8 @@ class OpenAIEmbedder:
             input=texts,
             dimensions=self._dimensions,
         )
+        if usage is not None:
+            usage.input_tokens += getattr(response.usage, "prompt_tokens", 0) or 0
         # The API may reorder nothing, but index explicitly rather than trust it.
         vectors: list[list[float]] = [[] for _ in texts]
         for item in response.data:

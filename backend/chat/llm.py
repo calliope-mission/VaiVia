@@ -13,14 +13,9 @@ from typing import Any, Protocol
 from chat.intents import PlanEnvelope, to_strict_schema
 from chat.prompts import ANSWER_SYSTEM_PROMPT, PLAN_SYSTEM_PROMPT
 from core.config import get_settings
+from core.usage import Usage
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class Usage:
-    input_tokens: int = 0
-    output_tokens: int = 0
 
 
 @dataclass

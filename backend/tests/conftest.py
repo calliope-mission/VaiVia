@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from api.deps import get_db
 from core.config import get_settings
+from core.usage import Usage
 from graph.query_loader import get_query
 
 
@@ -72,8 +73,12 @@ class FakeEmbedder:
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
 
-    async def embed_texts(self, texts: list[str]) -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], usage: Usage | None = None
+    ) -> list[list[float]]:
         self.calls.append(list(texts))
+        if usage is not None:  # one token per word: enough to see it billed
+            usage.input_tokens += sum(len(t.split()) for t in texts)
         return [[1.0] + [0.0] * 1535 for _ in texts]
 
 

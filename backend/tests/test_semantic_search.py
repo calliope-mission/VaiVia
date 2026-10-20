@@ -87,6 +87,23 @@ def test_spent_daily_cap_refuses_before_any_embedding(client, db, embedder):
     assert db.calls == []
 
 
+def test_the_query_embedding_is_billed_to_the_user(client, db):
+    # The cap is checked before the call; the tokens must also count after,
+    # or embeddings are free under it forever.
+    import asyncio
+
+    from api.main import app
+
+    db.when("count_embedded_trails", [{"trails": 3, "embedded": 3}])
+    db.when("semantic_search_trails", [])
+    response = client.post(
+        "/trails/semantic-search", json={"query": "quiet forest ride"}, headers=USER
+    )
+    assert response.status_code == 200
+    # FakeEmbedder bills one token per word.
+    assert asyncio.run(app.state.store.tokens_used_today("u1")) == 3
+
+
 # ── Embedding job planning (pure functions, no db) ────────────────────────────
 
 

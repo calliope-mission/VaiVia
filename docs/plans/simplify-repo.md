@@ -115,8 +115,8 @@ From S5 (`backend/`, owner's call):
   passes its own `Usage` into `stream_answer`.
 - ~~Bug: `/trails/semantic-search` with no quota check~~ — fixed on
   `fix/cost-caps`: it requires the user and runs `check_quota` first (429).
-  Still open: embedding tokens are not recorded in the ledger (chat's theme
-  embedding neither).
+  Embedding tokens now count too (`fix/embedding-usage`): semantic search and
+  the chat's theme search each write an embedding-model ledger row.
 - `scripts/eval_golden.py` re-implements the turn planning and ignores
   `envelope.reset`; one `plan_turn()` in composer would change eval scores for
   reset turns.

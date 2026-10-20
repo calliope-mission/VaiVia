@@ -21,6 +21,8 @@ from api.models import (
     TrailSummary,
 )
 from chat.orchestrator import QuotaExceeded, check_quota
+from core.config import get_settings
+from core.usage import Usage
 from graph.trails import embedded_trail_count, search_params
 
 logger = logging.getLogger(__name__)
@@ -55,7 +57,8 @@ async def semantic_search(
     up yet" can never be mistaken for "no matching trails" (docs/decisions.md).
 
     Embedding the query is an OpenAI call, so the user's daily cap is checked
-    first, exactly as /chat checks it (429 once spent).
+    first, exactly as /chat checks it (429 once spent), and its tokens are
+    written to the user's ledger after.
     """
     try:
         await check_quota(store, user_id)
@@ -74,7 +77,11 @@ async def semantic_search(
             ),
         )
 
-    [embedding] = await embedder.embed_texts([request.query])
+    usage = Usage()
+    [embedding] = await embedder.embed_texts([request.query], usage)
+    await store.record_usage(
+        user_id, None, get_settings().embedding_model, usage.input_tokens, 0
+    )
     rows = await db.run_named(
         "semantic_search_trails", limit=request.limit, embedding=embedding
     )

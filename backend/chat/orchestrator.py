@@ -268,7 +268,9 @@ class ChatOrchestrator:
             },
         )
 
-        results, refs = await self._execute(plan, conversation_id)
+        # The theme search's embedding, if the turn makes one.
+        embed_usage = Usage()
+        results, refs = await self._execute(plan, conversation_id, embed_usage)
         # answered_count is where the client folds the card list: the prose
         # narrates the first N, the rest sit behind "show more".
         yield ChatEvent(
@@ -346,6 +348,15 @@ class ChatOrchestrator:
         await self._store.record_usage(
             user_id, message_id, settings.intent_model, total_in, total_out
         )
+        # Its own ledger row: a different model, priced differently.
+        if embed_usage.input_tokens:
+            await self._store.record_usage(
+                user_id,
+                message_id,
+                settings.embedding_model,
+                embed_usage.input_tokens,
+                0,
+            )
 
         yield ChatEvent(
             "done",
@@ -370,7 +381,10 @@ class ChatOrchestrator:
         return "trail_search"
 
     async def _execute(
-        self, plan: ComposedPlan, conversation_id: str | None = None
+        self,
+        plan: ComposedPlan,
+        conversation_id: str | None = None,
+        embed_usage: Usage | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Composed plan -> named templates. The only place plans touch the graph."""
         if plan.is_clarify:
@@ -444,7 +458,9 @@ class ChatOrchestrator:
 
         wants_trails = plan.search is not None or plan.theme is not None
         trail_result = (
-            await self._search(plan.search or TrailSearchIntent(), plan.theme)
+            await self._search(
+                plan.search or TrailSearchIntent(), plan.theme, embed_usage
+            )
             if wants_trails
             else None
         )
@@ -507,7 +523,10 @@ class ChatOrchestrator:
         return plan.near, None
 
     async def _search(
-        self, intent: TrailSearchIntent, theme: str | None
+        self,
+        intent: TrailSearchIntent,
+        theme: str | None,
+        embed_usage: Usage | None = None,
     ) -> tuple[list[dict[str, Any]], bool]:
         """One structured or semantic+structured search; returns (rows, degraded)."""
         max_level = capped_difficulty(
@@ -523,7 +542,7 @@ class ChatOrchestrator:
         rows: list[dict[str, Any]] | None = None
         if theme is not None and self._embedder is not None:
             if await embedded_trail_count(self._db):
-                [embedding] = await self._embedder.embed_texts([theme])
+                [embedding] = await self._embedder.embed_texts([theme], embed_usage)
                 rows = _strong_matches(
                     await self._db.run_named(
                         "semantic_search_trails_filtered",
