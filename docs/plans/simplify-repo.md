@@ -1,7 +1,7 @@
 ---
-status: active
+status: done
 step: beta-hardening
-next: S6 frontend/ on chore/simplify-frontend
+next: none; every area simplified. Owner's calls are under Deferred
 ---
 
 # Simplify the repo
@@ -42,7 +42,9 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
       ~2.7 s re-decoding one column), plan schema built once, place lookup off the
       event loop, shared trail-search params and hydration, dead code removed;
       planner output and the model's strict schema byte-identical
-- [ ] S6 `frontend/`
+- [x] S6 `frontend/`: an open card's map and profile no longer rebuild on every
+      streamed word, dead types/props/hooks removed, format helpers reused,
+      README rewritten
 
 ## Deferred (would change behaviour)
 
@@ -128,6 +130,23 @@ From S5 (`backend/`, owner's call):
 - Inline the one-user `route_card` fragment and drop fragment support.
 - Not done: tests share one planner fixture in `conftest.py`; one Postgres
   `connect()` in `core/pg.py` for the scripts.
+
+From S6 (`frontend/`, owner's call):
+- The surface classes (paved/gravel/ground) are a copy of the backend's list in
+  `lib/profile.ts`, and they already differ (`concrete:plates`). The backend
+  should send a class per span and the class shares.
+- Facts the UI derives that the API should send: the destination (cut from
+  "To …" in the name; `destination_name` exists), the refinement chips'
+  limits (`chipsFor`), the source count (split from the attribution string).
+- Every turn re-renders on each streamed word: extract a memoised `Turn` with
+  stable callbacks, or turn on the React Compiler.
+- `MapView` still supports several lines at once; only one is ever passed.
+- One `useOpenCards()` for ChatPanel and FavoritesView; one `Notice` and one
+  `Wordmark` component; `postJson`/`getJson` in `lib/api.ts`; shared test
+  fixtures; CSS rules that undo earlier ones (`.show-more`, `.route-kind`,
+  `.route-card[data-open]`).
+- Delete `lib/difficulty.ts` (fold `SAC_ORDER` into LoopCard), the unused
+  `vv-*` token utilities, and tests that test local copies (`test/loop.test.ts`).
 
 ## Decisions
 - S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;

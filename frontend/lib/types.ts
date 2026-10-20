@@ -29,11 +29,10 @@ export interface Trail {
 export interface Loop {
   id: string;
   activity: string;
-  /** 'osm_route' (a mapped relation) or 'generated'. */
+  /** 'drawn' for a route the planner drew for this ask. */
   kind: string;
-  /** 'loop' | 'destination' (constructed by the generator) or 'circular' |
-   *  'linear' (measured on a mapped route, schema 1.2). 'named' survives only
-   *  in pre-1.2 transcripts. */
+  /** 'loop' | 'out_and_back' | 'destination' (drawn) or 'circular' |
+   *  'linear' (measured on a mapped OSM route). */
   shape: string;
   /** A destination route is named after where it goes ("To Rifugio Elisa");
    *  an OSM relation after itself; null when nothing earned a name — the card
@@ -148,24 +147,8 @@ export interface RouteDetail {
   attribution: string;
 }
 
-export interface RouteResult {
-  total_distance_m: number;
-  elevation_gain_m: number | null;
-  start: string;
-  end: string;
-}
-
-/** One resolved (or failed) route from a composed plan. */
-export interface RouteBlock {
-  route: RouteResult | null;
-  geometry?: GeoJSON.LineString;
-  unknown_place?: string;
-  off_network?: string;
-  no_path?: boolean;
-}
-
 export interface ChatResults {
-  kind: 'trail_search' | 'loop_search' | 'route' | 'clarify';
+  kind: 'trail_search' | 'loop_search' | 'clarify';
   /** Where the card list folds: the prose narrates the first N results, the
    *  rest sit behind "show more". Absent on older stored turns. */
   answered_count?: number;
@@ -183,17 +166,10 @@ export interface ChatResults {
   /** Trails counterpart — today the page length, not an estimate (the trail
    *  graph is small); see orchestrator._execute. */
   total_trails?: number;
-  /** Every route in the plan; `route`/`geometry` mirror the first resolved one. */
-  routes?: RouteBlock[];
-  route?: RouteResult | null;
-  geometry?: GeoJSON.LineString;
-  unknown_place?: string;
-  off_network?: string;
-  no_path?: boolean;
   clarification?: string;
   suggestions?: string[];
   semantic_unavailable?: boolean;
-  /** Phase 12: these routes were DRAWN for this ask, not found. */
+  /** These routes were DRAWN for this ask, not found. */
   drawn?: boolean;
   /** The judgements the compiler made, in the walker's language — the
    *  assumptions strip ("we read ~3 h as 12–18 km"). */
@@ -212,12 +188,4 @@ export interface ChatMessage {
   results?: ChatResults;
   streaming?: boolean;
   error?: string;
-}
-
-/** The stored turn a route card came from — both halves, because a vote is
- *  addressed to (conversation, message, route) and the map layer holds a card
- *  that has left the panel that knew them. */
-export interface FeedbackTurn {
-  messageId: string;
-  conversationId: string;
 }

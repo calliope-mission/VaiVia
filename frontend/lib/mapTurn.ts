@@ -19,7 +19,6 @@ export type LineEntry =
   /** Anything else (503, 401, a mismatched payload). Retried on next ask. */
   | { status: 'error' };
 
-export type LineStatus = LineEntry['status'];
 
 /**
  * Record a geometry fetch's outcome — verifying that the payload IS the

@@ -36,6 +36,16 @@ export function Feedback({ messageId, conversationId, routeId }: Props) {
   // the texted one can never commit out of order (a delayed bare downvote
   // landing last would null the texts the user just sent).
   const pending = useRef<Promise<unknown> | null>(null);
+  /** A downvote carries what the user typed; empty fields stay unsent. */
+  const sendDown = () =>
+    sendFeedback(
+      messageId,
+      conversationId,
+      -1,
+      comment.trim() || undefined,
+      expected.trim() || undefined,
+      routeId,
+    );
 
   const cast = (next: 1 | -1) => {
     setVote(next);
@@ -46,14 +56,7 @@ export function Feedback({ messageId, conversationId, routeId }: Props) {
     // the documented upsert semantics (the comment was about the old vote).
     pending.current = (
       next === -1
-        ? sendFeedback(
-            messageId,
-            conversationId,
-            -1,
-            comment.trim() || undefined,
-            expected.trim() || undefined,
-            routeId,
-          )
+        ? sendDown()
         : sendFeedback(messageId, conversationId, next, undefined, undefined, routeId)
     ).catch(() => undefined);
   };
@@ -95,16 +98,7 @@ export function Feedback({ messageId, conversationId, routeId }: Props) {
           onSubmit={(event) => {
             event.preventDefault();
             void (pending.current ?? Promise.resolve())
-              .then(() =>
-                sendFeedback(
-                  messageId,
-                  conversationId,
-                  -1,
-                  comment.trim() || undefined,
-                  expected.trim() || undefined,
-                  routeId,
-                ),
-              )
+              .then(sendDown)
               .catch(() => undefined);
             setAskWhy(false);
             setSent(true);

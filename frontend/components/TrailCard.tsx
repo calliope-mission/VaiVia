@@ -5,6 +5,7 @@ import { useState } from 'react';
 import {
   distanceFigure,
   durationFigure,
+  elevation,
   elevationFigure,
   poiLabel,
 } from '@/lib/format';
@@ -28,7 +29,7 @@ export function TrailCard({ trail }: Props) {
 
   return (
     <div className="route-card">
-      {/* The kind label keeps trails distinguishable from catalogue outings
+      {/* The kind label keeps trails distinguishable from drawn routes
           when one answer holds both (owner rule 2026-08-21). */}
       <span className="route-kind vv-label">Named trail</span>
       <h3 className="route-name vv-title">{trail.name}</h3>
@@ -123,7 +124,7 @@ export function TrailCard({ trail }: Props) {
             <div className="detail-figures">
               <div className="detail-figure">
                 <span className="vv-label">down</span>
-                <span className="vv-data">{Math.round(trail.elevation_loss_m)} m</span>
+                <span className="vv-data">{elevation(trail.elevation_loss_m)}</span>
               </div>
             </div>
           )}
