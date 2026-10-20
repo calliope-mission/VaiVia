@@ -144,7 +144,7 @@ class Constraints:
     assumptions: list[str] = field(default_factory=list)
 
 
-#: The planner's two cost layers (network.COST_COLUMNS): legs or wheels.
+#: The planner's two cost layers (pack.ACTIVITY_COSTS): legs or wheels.
 COST_LAYER = {"hike": "foot", "walk": "foot", "mtb": "mtb", "bike": "mtb"}
 
 

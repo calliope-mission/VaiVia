@@ -25,19 +25,12 @@ from scipy.sparse import csr_array
 from scipy.sparse.csgraph import dijkstra
 
 from vaivia_routes.assemble import WalkedEdge
-from vaivia_routes.pack import Pack
-
-#: activity -> (forward cost column, reverse cost column)
-COST_COLUMNS = {
-    "foot": ("edge_cost_foot", "edge_cost_foot_rev"),
-    "mtb": ("edge_cost_bike", "edge_cost_bike_rev"),
-}
+from vaivia_routes.loops import METRES_PER_DEG_LAT
+from vaivia_routes.pack import ACTIVITY_COSTS, Pack
 
 #: The soft penalty for already-walked edges: expensive,
 #: never illegal — walking back the same valley is sometimes the only way home.
 PENALTY_FACTOR = 3.0
-
-METRES_PER_DEG_LAT = 111_320.0
 
 
 @dataclass(frozen=True)
@@ -72,7 +65,7 @@ class Network:
 
     @classmethod
     def build(cls, pack: Pack, activity: str) -> Network:
-        fwd_col, rev_col = COST_COLUMNS[activity]
+        fwd_col, rev_col = ACTIVITY_COSTS[activity]
         n_v = pack.counts["V"]
         u, v = pack["edge_u"], pack["edge_v"]
         fwd_cost, rev_cost = pack[fwd_col], pack[rev_col]
@@ -147,25 +140,20 @@ class Network:
             # Re-reduce only the pairs an adjusted arc belongs to — the
             # rest of the CSR keeps its cheapest arc as built.
             affected = np.zeros(len(self.data), dtype=bool)
+            pen = None
             if penalised:
-                affected |= np.isin(
-                    self.arc_edge, np.fromiter(penalised, dtype=np.int64)
-                )
-            banned = None
-            if two_way_only:
-                fwd_col, rev_col = COST_COLUMNS[self.activity]
-                both = (self.pack[fwd_col] >= 0) & (self.pack[rev_col] >= 0)
-                banned = ~both[self.arc_edge]
+                pen = np.isin(self.arc_edge, np.fromiter(penalised, dtype=np.int64))
+                affected |= pen
+            banned = self._one_way_arcs() if two_way_only else None
+            if banned is not None:
                 affected |= banned
             gdata = graph.data.copy()
             garc = graph_arc.copy()
             for pair in np.unique(self.arc_group[affected]):
                 lo, hi = self.pair_start[pair], self.pair_start[pair + 1]
                 costs = self.data[lo:hi].copy()
-                if penalised:
-                    for k in range(hi - lo):
-                        if self.arc_edge[lo + k] in penalised:
-                            costs[k] *= factor
+                if pen is not None:
+                    costs[pen[lo:hi]] *= factor
                 if banned is not None:
                     costs[banned[lo:hi]] = np.inf
                 k = int(costs.argmin())
@@ -192,21 +180,36 @@ class Network:
     def nearest_vertex(self, lon: float, lat: float) -> int:
         """The nearest main-component vertex, by local equirectangular
         distance — the same metric that placed the via rings."""
-        vlon, vlat = self.pack["vertex_lon"], self.pack["vertex_lat"]
-        on_main = self.pack["vertex_component"] == self.main_component
+        main = self._cache.get("main")
+        if main is None:
+            idx = np.flatnonzero(self.pack["vertex_component"] == self.main_component)
+            main = self._cache["main"] = (
+                idx,
+                self.pack["vertex_lon"][idx],
+                self.pack["vertex_lat"][idx],
+            )
+        idx, vlon, vlat = main
         kx = METRES_PER_DEG_LAT * math.cos(math.radians(lat))
         d2 = (kx * (vlon - lon)) ** 2 + (METRES_PER_DEG_LAT * (vlat - lat)) ** 2
-        d2 = np.where(on_main, d2, np.inf)
-        return int(d2.argmin())
+        return int(idx[d2.argmin()])
+
+    def _one_way_arcs(self) -> np.ndarray:
+        """Per arc: its edge is NOT legal both ways (cached per network)."""
+        banned = self._cache.get("one_way")
+        if banned is None:
+            fwd_col, rev_col = ACTIVITY_COSTS[self.activity]
+            both = (self.pack[fwd_col] >= 0) & (self.pack[rev_col] >= 0)
+            banned = self._cache["one_way"] = ~both[self.arc_edge]
+        return banned
 
     # -- hydration -------------------------------------------------------
 
     def walked(self, steps: list[tuple[int, bool]]) -> list[WalkedEdge]:
         """(edge index, forward) steps as WalkedEdges, decoded from the pack."""
         p = self.pack
-        tables = self._cache.setdefault(
-            "decoded",
-            {
+        tables = self._cache.get("decoded")
+        if tables is None:
+            tables = self._cache["decoded"] = {
                 name: p.decode(name)
                 for name in (
                     "edge_surface",
@@ -214,8 +217,7 @@ class Network:
                     "edge_mtb_scale",
                     "edge_highway",
                 )
-            },
-        )
+            }
 
         def opt(x: float) -> float | None:
             return None if math.isnan(x) else float(x)

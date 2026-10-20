@@ -1,0 +1,49 @@
+---
+status: active
+step: beta-hardening
+next: S2 infra/ on chore/simplify-infra
+---
+
+# Simplify the repo
+
+Owner request (2026-10-20): run `/simplify` over the whole repo, one area per
+branch and PR, in a fixed order. No behaviour changes in this plan: a finding
+that needs one is written under "Deferred" instead of being fixed.
+
+Each step: branch `chore/simplify-<area>` off `develop`, four review angles
+(reuse, simplification, efficiency, altitude) over the area's code, apply the
+fixes that keep behaviour, `bash infra/check.sh <area>` green, PR to `develop`.
+
+The roadmap step is provisional (`beta-hardening`); the owner places it.
+
+## Steps
+
+- [ ] S0 permissions for automatic PRs, merges, `supabase db push` and
+      releases, plus a minimal `CLAUDE.md`. Blocked: Claude may not change its
+      own permissions or instructions; the owner applies it.
+- [x] S1 `shared/routes/` (parity 627/627 against the full pack)
+- [ ] S2 `infra/`
+- [ ] S3 `gateway/`
+- [ ] S4 `pipeline/`
+- [ ] S5 `backend/`
+- [ ] S6 `frontend/`
+
+## Deferred (would change behaviour)
+
+From S1 (`shared/routes`):
+- Cache `(dist, predecessors)` per `(source, two_way_only)` when nothing is
+  penalised: one Dijkstra per start instead of one per destination/seed. Same
+  output, but new per-network state with a memory cap to choose.
+- Memoise `Pack.decode`: the planner calls it ~8 times per ask (once inside a
+  loop, `planner.py:451`). Shared lists need callers that never mutate them.
+- Make `WalkedEdge.source/target` required and drop the "pgRouting path"
+  None skips in `assert_connected` / `mini_loops` (test fixtures change).
+- `Pack.rail_matrix()` has no caller. Delete only with the owner's yes.
+- `ids.canonical_piece` / `forward_is_stored` repeat the ring-or-line branch;
+  left alone because route ids hang on it.
+- `assemble()` sums the route length five times; passing `total` down changes
+  signatures for little gain.
+
+## Decisions
+- S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;
+  run it with `VAIVIA_PACK_DIR` pointing at a full `pack-parity` export.
