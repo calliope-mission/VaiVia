@@ -27,10 +27,10 @@ Run from pipeline/ (network built, DEM loaded):
 from __future__ import annotations
 
 import argparse
-import json
 import uuid
 
-from core import connect
+from core import connect, finish_run, start_run
+from curate import NETWORK_RUNS
 from curate.profile import ascent_descent
 
 # GDAL drivers are disabled by default in PostGIS for good security reasons;
@@ -64,10 +64,8 @@ FROM (
         SELECT d.edge_id, d.i,
                ST_Value(r.rast, 1, d.p, true, 'bilinear') AS z
         FROM (
-            SELECT edge_id,
-                   (ST_DumpPoints(geom)).path[1] AS i,
-                   (ST_DumpPoints(geom)).geom    AS p
-            FROM source_map.edge
+            SELECT e.edge_id, dp.path[1] AS i, dp.geom AS p
+            FROM source_map.edge e, LATERAL ST_DumpPoints(e.geom) dp
         ) d
         LEFT JOIN staging.dem r ON ST_Intersects(r.rast, d.p)
     ) p
@@ -77,8 +75,6 @@ WHERE s.edge_id = e.edge_id
 """
 
 PROFILES = "SELECT edge_id, profile_m FROM source_map.edge WHERE profile_m IS NOT NULL"
-
-NETWORK_RUNS = "SELECT DISTINCT run_id FROM source_map.edge"
 
 # The profile indexes geom point by point, so a length mismatch means the
 # geometry moved under it. Cheap, and the only check that catches a repair that
@@ -203,19 +199,16 @@ def main() -> None:
             return
 
         run_id = f"curate-{uuid.uuid4().hex[:8]}"
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'curate', %s)",
-            (
-                run_id,
-                json.dumps(
-                    {
-                        "builder": "curate.elevation",
-                        "resample": "bilinear",
-                        "threshold_m": None,  # measured: there is no noise floor
-                        "network_run_id": network,
-                    }
-                ),
-            ),
+        start_run(
+            conn,
+            run_id,
+            "curate",
+            {
+                "builder": "curate.elevation",
+                "resample": "bilinear",
+                "threshold_m": None,  # measured: there is no noise floor
+                "network_run_id": network,
+            },
         )
 
         print("\nsampling vertices...")
@@ -271,14 +264,10 @@ def main() -> None:
             "vertices_uncovered": uncovered,
         }
 
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (
-                json.dumps(
-                    {k: float(v) if v is not None else None for k, v in summary.items()}
-                ),
-                run_id,
-            ),
+        finish_run(
+            conn,
+            run_id,
+            {k: float(v) if v is not None else None for k, v in summary.items()},
         )
 
         print(

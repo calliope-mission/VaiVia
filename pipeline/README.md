@@ -1,14 +1,12 @@
 # VaiVia geodata pipeline
 
-Sources → PostGIS → **route documents (JSON + map)** → (the API, the frontend).
+Sources → PostGIS → **the pack** (+ the review bundle) → the backend's planner.
 
-**The route document is the product; this database is the working store that holds the
-value** (`docs/route-document.md`). Curated geometry, elevation, routes and places live in
-PostGIS and `export/route_documents.py` emits one structured JSON + map per route — that is
-what everything downstream reads. Curated routes, POIs and starts live in PostGIS
-(`vaivia-postgis` in `infra/docker-compose.yml`); the tile server, the dashboard and QGIS
-are all readers of it. `backend/` consumes the export; it no longer
-produces the data.
+**This database is the working store that holds the value** (`docs/route-document.md`).
+Curated geometry, elevation, route names and places live in PostGIS (`vaivia-postgis` in
+`infra/docker-compose.yml`). `export.pack` writes the routable network as one file set,
+and the backend draws every route over it at ask time (`docs/route-design.md`). QGIS, the
+review bundle and the state notebook are readers of the store.
 
 Read first:
 
@@ -19,13 +17,12 @@ Read first:
 ## Layout
 
 ```
-sources/    acquire (Geofabrik PBF, GLO-30 tiles, GTFS, CLC+, REL, Infomont)
-load/       into staging_* tables
+load/       sources into staging.* tables (OSM, car roads, DEM, GTFS)
 topology/   noding, metadata propagation, QA detectors and automated repairs
 draw/       divergence.py only — drawing lives in shared/routes/vaivia_routes
-curate/     route join (edge_route), DEM sampling (elevation), place snapping (place)
+curate/     route join, DEM sampling, places, urban share, drive and rail matrices
 schemas/    the route document contract, read by every downstream tier
-export/     route documents, the pack, the parity asks, the review bundle
+export/     the pack, the review bundle, route documents (QA only), the parity asks
 sql/        migrations, applied in filename order by migrate.py
 tests/      pure-function tests (no database in the loop)
 ```
@@ -49,8 +46,8 @@ uv run python -m load.dem  --tif data/glo30_N45_E009.tif
 uv run python -m load.gtfs --zip data/trenord_gtfs.zip --feed trenord
 ```
 
-Checks before a PR (from `pipeline/`): `uv run ruff check .`,
-`uv run black --check .`, `uv run pytest tests/ -v`.
+Checks before a PR: `bash infra/check.sh pipeline` from the repo root (lint, format, and
+the pipeline and shared/routes tests).
 
 ## QGIS
 
@@ -85,6 +82,8 @@ Ready-made layers, latest run only — add these by name rather than filtering b
 | `qa.v_place` | every snapped POI, settlement and stop, with `distance_m` and the start verdict |
 | `qa.v_place_link` | **the layer for judging a snap**: a line from each place to the vertex it attached to — sort by `distance_m` descending |
 | `qa.v_start` | where a walk can begin: one point per vertex, with what makes it a start |
+| `qa.v_urban_exit` | where a lane leaves a settlement, with "the town continuing" — a start or not is still open |
+| `qa.v_drive_start` | each start with its shortest drive from any settlement, as a class |
 
 `qa.finding` and `qa.fix` are the underlying tables; `qa.fix` carries before/after geometry
 for every automated repair, so a repair pass is reviewable after the fact and reversible if
@@ -110,6 +109,12 @@ uv run python -m curate.elevation --check          # is the stored profile still
 uv run python -m curate.places --dry-run           # what would snap, and the start verdicts
 uv run python -m curate.places                     # snap POIs, settlements and stops
 uv run python -m curate.places --check             # are the stored places still current?
+
+# for the pack: urban share, then the drive and rail matrices (each takes --dry-run)
+uv run python -m curate.urban                      # metres of each edge inside urban fabric
+uv run python -m load.roads --pbf data/nord-ovest-latest.osm.pbf   # car roads
+uv run python -m curate.drive                      # settlement -> start minutes by car
+uv run python -m curate.rail --zip data/trenord_gtfs.zip --feed trenord
 ```
 
 The route join and the elevation sample both run **after** build and repair, and both of
@@ -141,32 +146,17 @@ against — the 627 asks it replays are committed in
 `shared/routes/tests/fixtures/parity_asks.json` (dumped by `export.parity`). Layer:
 `qa.v_draw`, coloured by `offroad_class` / `climb_class` / `mtb_class`.
 
-## The product: route documents
+## Route documents of mapped relations (QA only)
 
 ```bash
 uv run python -m export.route_documents              # withdraw what it owns
 uv run python -m export.route_documents --publish    # write them anyway, QA (~3 min)
 ```
 
-Writes `review/routes/<id>.json` per route — identity, geometry, measures, altitude
-profile, surface distribution, difficulty, what it passes, where it starts, quality
-warnings and provenance — plus `review/routes/routes.geojson`, one FeatureCollection of
-every route for dropping straight onto a map.
-
-The contract is `schemas/route-document.schema.json` and the emitter is validated against
-it in the test suite: a contract nothing checks is a comment. `docs/route-document.md` (at
-the repo root) has the reasoning behind each field, including why **duration is
-deliberately absent** and why attribution travels inside the document.
-
-**Only `generated` routes are published** (`vaivia_routes.document.PUBLISHED_KINDS`, read
-by the emitter). The 751 mapped OSM
-relations were withdrawn on 2026-08-26: 187 carried a quality warning, 56 were under
-500 m, 131 came out in more than one piece and 27 matched under 20% of their member ways,
-because a relation is a mapping of ground and our bboxes clip it. So this module's default
-is now to WITHDRAW the documents it owns; `--publish` writes them for inspection only.
-`source_map.edge_route` is untouched — the
-relations still name the network and still feed `qa.v_route*`. Reasoning in
-`docs/route-document.md`.
+Routes users see are documents the backend builds at ask time. This module builds the same
+document for mapped OSM relations, which were withdrawn on 2026-08-26, so by default it
+deletes what it owns. The contract is `schemas/route-document.schema.json`, checked in the
+test suite; the reasoning is in `docs/route-document.md`.
 
 ## Neo4j
 
@@ -208,7 +198,7 @@ the ten state numbers, the whole network on one map, the repair history as it ac
 happened, what is still open and where it clusters, six zoomed examples of what those
 numbers look like on the ground, the 752 mapped route relations by area and by
 category, a few of them close up over aerial imagery, one in full with its profile and
-card, and the generated catalogue. It reads the live store through
+card, and the retired catalogue the parity test checks against. It reads the live store through
 `notebooks/review_data.py`.
 
 The maps sit on tiles — CartoDB Positron to place things, Esri World Imagery where the

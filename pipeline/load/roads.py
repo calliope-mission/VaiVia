@@ -18,7 +18,7 @@ import uuid
 import osmium
 import osmium.filter
 
-from core import connect
+from core import connect, finish_run, start_run
 from load.osm import ewkb4326, regions_for_bounds
 
 #: What a car drives on. `residential`/`unclassified` are the capillaries a
@@ -64,7 +64,7 @@ def stream_roads(pbf_path: str) -> list[dict]:
             )
         if not obj.is_way():
             continue
-        tags = dict(obj.tags)
+        tags = obj.tags  # read in place: a dict per highway way is the slow part
         if tags.get("highway") not in DRIVABLE_HIGHWAYS:
             continue
         # Motor access explicitly forbidden is not drivable, whatever the class.
@@ -117,11 +117,7 @@ def main() -> None:
         return
 
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) "
-            "VALUES (%s, 'load-roads', %s)",
-            (run_id, '{"builder": "load.roads"}'),
-        )
+        start_run(conn, run_id, "load-roads", {"builder": "load.roads"})
         conn.execute("TRUNCATE staging.car_road")
         with (
             conn.cursor() as cur,
@@ -141,11 +137,7 @@ def main() -> None:
                         run_id,
                     )
                 )
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s "
-            "WHERE run_id = %s",
-            (f'{{"roads": {len(rows)}}}', run_id),
-        )
+        finish_run(conn, run_id, {"roads": len(rows)})
     print(f"loaded staging.car_road (run {run_id})")
 
 

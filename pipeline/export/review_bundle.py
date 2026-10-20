@@ -38,9 +38,7 @@ from typing import NamedTuple
 import geopandas as gpd
 import pandas as pd
 
-from core import connect, sqlalchemy_url
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from core import REPO_ROOT, connect, sqlalchemy_url
 
 
 class Layer(NamedTuple):

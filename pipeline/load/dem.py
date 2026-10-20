@@ -18,11 +18,10 @@ Run from pipeline/:
 from __future__ import annotations
 
 import argparse
-import json
 import uuid
 from pathlib import Path
 
-from core import connect
+from core import connect, finish_run, start_run
 
 CREATE = """
 CREATE TABLE IF NOT EXISTS staging.dem (
@@ -55,10 +54,7 @@ def main() -> None:
     run_id = f"load-dem-{uuid.uuid4().hex[:8]}"
 
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'load', %s)",
-            (run_id, json.dumps({"source": path.name, "loader": "dem"})),
-        )
+        start_run(conn, run_id, "load", {"source": path.name, "loader": "dem"})
         conn.execute(CREATE)
         conn.execute("DELETE FROM staging.dem WHERE source = %s", (path.name,))
         conn.execute("SET postgis.gdal_enabled_drivers = 'GTiff'")
@@ -76,10 +72,7 @@ def main() -> None:
                 (path.name,),
             ).fetchone(),
         )
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps({"tiles": tiles, "min_ele": mn, "max_ele": mx}), run_id),
-        )
+        finish_run(conn, run_id, {"tiles": tiles, "min_ele": mn, "max_ele": mx})
         print(f"{path.name}: {tiles} tiles, elevation range {mn:.0f}..{mx:.0f} m")
 
         # Summits a local can check (coordinates from the graph's OSM peaks).

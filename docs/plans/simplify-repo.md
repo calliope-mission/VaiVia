@@ -1,7 +1,7 @@
 ---
 status: active
 step: beta-hardening
-next: S4 pipeline/ on chore/simplify-pipeline
+next: S5 backend/ on chore/simplify-backend
 ---
 
 # Simplify the repo
@@ -34,7 +34,10 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
 - [x] S3 `gateway/`: one `identify` per mode and no second token check per
       request, quota decided per prefix at registration, `bearer()` test helper,
       Dockerfile build layer keyed on `src/` only
-- [ ] S4 `pipeline/`
+- [x] S4 `pipeline/`: `core.start_run`/`finish_run` replace 15 hand-written
+      ledger blocks; one stale check in `curate/__init__.py`; pack trail share and
+      network geometry vectorised (identical output); three SQL rewrites checked
+      row for row against the store read-only
 - [ ] S5 `backend/`
 - [ ] S6 `frontend/`
 
@@ -83,6 +86,24 @@ From S3 (`gateway/`, owner's call):
 - Local `.env.example` sets `SUPABASE_URL=http://127.0.0.1:54321`, but the local
   Supabase stamps `https://auth.vaivia.dev/auth/v1` as issuer, so a fresh
   local login gets 401 unless `GATEWAY_DEV_NO_AUTH` is on.
+
+From S4 (`pipeline/`, owner's call):
+- Bug: `topology/repair.py` refreshes `source_map.vertex_degree` before it
+  recomputes components, so `component_id` there is one step stale after a
+  repair (`build_network.py` has the right order). One `refresh_topology()`.
+- Bug: `curate/drive.py --dry-run` truncates and rebuilds `staging.car_edge`
+  before it returns.
+- Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.
+- `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
+  `clock_timestamp()` would record real durations.
+- Catalogue leftovers (deleting needs the owner's yes): `draw/divergence.py`
+  (only its test calls it), `export/parity.py` (its asks are committed), the
+  `export/document.py` re-export, `qa.v_draw` and the bundle's oracle layer.
+  `export/route_documents.py` with `orientation.py`/`shape.py` (~1,000 lines)
+  only serves `--publish` for QA.
+- Not done for lack of a database test: the shared edge-split helper in
+  `repair.py`, merged `UPDATE`s in repair and elevation, review-bundle scans,
+  memoised `terminal_for_point`, and the notebook profile (would change it).
 
 ## Decisions
 - S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;

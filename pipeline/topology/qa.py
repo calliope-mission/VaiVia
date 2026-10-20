@@ -38,10 +38,9 @@ The detectors:
 from __future__ import annotations
 
 import argparse
-import json
 import uuid
 
-from core import REGIONS, connect
+from core import REGIONS, connect, finish_run, start_run
 
 # Detectors are (rule, severity, SQL). Each SQL returns (geom, note); the
 # runner stamps run_id and rule. Keeping them declarative means a new rule is a
@@ -178,13 +177,13 @@ SELECT shared AS geom,
            AS note
 FROM (
     SELECT a.edge_id AS a_id, b.edge_id AS b_id,
-           ST_Intersection(a.geom, b.geom) AS shared,
-           ST_Length(ST_Intersection(a.geom, b.geom)::geography) AS m
+           i.shared, ST_Length(i.shared::geography) AS m
     FROM source_map.edge a
     JOIN source_map.edge b
       ON a.edge_id < b.edge_id
      AND a.way_id <> b.way_id
      AND a.geom && b.geom
+    CROSS JOIN LATERAL (SELECT ST_Intersection(a.geom, b.geom) AS shared) i
 ) t
 WHERE m >= %(min_overlap_m)s
 """
@@ -342,11 +341,7 @@ def main() -> None:
 
     with connect() as conn:
         if not args.dry_run:
-            conn.execute(
-                "INSERT INTO provenance.build_run (run_id, stage, parameters) "
-                "VALUES (%s, 'topology', %s)",
-                (run_id, json.dumps({"detector": "qa", **params})),
-            )
+            start_run(conn, run_id, "topology", {"detector": "qa", **params})
         counts: dict[str, int] = {}
         for rule, severity, sql in DETECTORS:
             if args.dry_run:
@@ -363,10 +358,7 @@ def main() -> None:
             counts[rule] = n
             print(f"  {rule:<18} {n:>7,}")
         if not args.dry_run:
-            conn.execute(
-                "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-                (json.dumps(counts), run_id),
-            )
+            finish_run(conn, run_id, counts)
             print(f"\nwrote findings as run {run_id}")
             print(
                 "inspect in QGIS: qa.finding, filter on rule (see pipeline/README.md)"

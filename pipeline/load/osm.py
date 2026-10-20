@@ -27,7 +27,7 @@ import osmium
 import osmium.filter
 from osmium.osm import Area, Node, Relation, Way
 
-from core import REGIONS, connect
+from core import REGIONS, connect, finish_run, start_run
 from load.legality import WALKABLE_HIGHWAYS, routable_bike, routable_foot
 from load.poi_types import parse_ele_m, poi_type_for, settlement_kind
 
@@ -81,10 +81,12 @@ class Collector:
     # -- ways ---------------------------------------------------------------
 
     def way(self, w: Way) -> None:
-        tags = dict(w.tags)
-        highway = tags.get("highway")
+        # Most tagged ways are not paths: test the one key before copying all
+        # of them (a dict per way cost 140 s of a full-file pass).
+        highway = w.tags.get("highway")
         if not highway or highway not in WALKABLE_HIGHWAYS:
             return
+        tags = dict(w.tags)
         try:
             lats = [n.lat for n in w.nodes if n.location.valid()]
             lons = [n.lon for n in w.nodes if n.location.valid()]
@@ -274,9 +276,8 @@ def prune_relations(collector: Collector) -> None:
 def load(collector: Collector, run_id: str) -> dict[str, int]:
     counts: dict[str, int] = {}
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'load', %s)",
-            (run_id, json.dumps({"source": "geofabrik nord-ovest", "loader": "osm"})),
+        start_run(
+            conn, run_id, "load", {"source": "geofabrik nord-ovest", "loader": "osm"}
         )
         # Staging is raw: a reload replaces it whole rather than merging.
         for table in ("osm_way", "osm_relation", "osm_poi", "settlement"):
@@ -350,10 +351,7 @@ def load(collector: Collector, run_id: str) -> dict[str, int]:
             "settlements": len(collector.settlements),
             "ways_fully_excluded": sum(collector.excluded.values()),
         }
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
     return counts
 
 

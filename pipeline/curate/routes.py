@@ -23,11 +23,11 @@ Run from pipeline/ (network built, staging loaded):
 from __future__ import annotations
 
 import argparse
-import json
 import uuid
 from collections import defaultdict
 
-from core import connect
+from core import connect, finish_run, start_run
+from curate import NETWORK_RUNS, check_current
 from curate.route_links import expand_members
 
 # Relations are loaded route=hiking|foot|mtb|bicycle already (load/osm.py), so
@@ -36,8 +36,6 @@ from curate.route_links import expand_members
 RELATIONS = "SELECT rel_id, tags, members FROM staging.osm_relation ORDER BY rel_id"
 
 PIECES = "SELECT way_id, edge_id, piece_index FROM source_map.edge ORDER BY way_id, piece_index"
-
-NETWORK_RUNS = "SELECT DISTINCT run_id FROM source_map.edge"
 
 LINKED = """
 SELECT count(*) AS links,
@@ -63,40 +61,15 @@ WHERE NOT (e.tags ? 'name') AND (r.tags ? 'name' OR r.tags ? 'ref')
 """
 
 
-def network_runs_of(conn, run_id: str) -> list[str]:
-    """The network run ids a given curate run recorded itself as built against."""
-    row = conn.execute(
-        "SELECT parameters -> 'network_run_id' FROM provenance.build_run WHERE run_id = %s",
-        (run_id,),
-    ).fetchone()
-    if not row or row[0] is None:
-        return []
-    return list(row[0])
-
-
 def check(conn) -> int:
     """Report whether the stored link still describes the network. 0 = current."""
-    (links,) = conn.execute("SELECT count(*) FROM source_map.edge_route").fetchone()
-    if links == 0:
-        print("source_map.edge_route is empty - run `python -m curate.routes`")
-        return 1
-
-    built_against: set[str] = set()
-    for (run_id,) in conn.execute("SELECT DISTINCT run_id FROM source_map.edge_route"):
-        built_against.update(network_runs_of(conn, run_id))
-
-    network = {r for (r,) in conn.execute(NETWORK_RUNS)}
-    unseen = network - built_against
-    if unseen:
-        print(
-            f"STALE: {links:,} links were built against {sorted(built_against)}, "
-            f"but source_map.edge now holds edges from {sorted(unseen)}.\n"
-            "Re-run `python -m curate.routes`."
-        )
-        return 2
-
-    print(f"current: {links:,} links against network run(s) {sorted(built_against)}")
-    return 0
+    return check_current(
+        conn,
+        "source_map.edge_route",
+        "curate.routes",
+        "links were built against",
+        "links against",
+    )
 
 
 def main() -> None:
@@ -169,19 +142,16 @@ def main() -> None:
             return
 
         run_id = f"curate-{uuid.uuid4().hex[:8]}"
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'curate', %s)",
-            (
-                run_id,
-                json.dumps(
-                    {
-                        "builder": "curate.routes",
-                        # Which network these edge_ids belong to. --check reads
-                        # this back; without it a stale link is undetectable.
-                        "network_run_id": network,
-                    }
-                ),
-            ),
+        start_run(
+            conn,
+            run_id,
+            "curate",
+            {
+                "builder": "curate.routes",
+                # Which network these edge_ids belong to. --check reads
+                # this back; without it a stale link is undetectable.
+                "network_run_id": network,
+            },
         )
 
         # Replace, not merge: see the module docstring.
@@ -209,10 +179,7 @@ def main() -> None:
             "member_ways_missing": len(missing_ways),
             "nested_relations_skipped": skipped_relations,
         }
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
 
         print(
             f"\nwrote {counts['links']:,} links: {counts['edges']:,} edges "

@@ -1,7 +1,7 @@
 """Classifying a mapped route's shape: circular or linear.
 
-The catalogue's generated routes know their shape because the generator drew
-them that way (loop, destination). A mapped OSM relation knows nothing of the
+Planner-drawn routes know their shape because the planner drew them that way
+(loop, out_and_back, destination). A mapped OSM relation knows nothing of the
 kind — until 2026-08-21 every one wore ``shape='named'``, which says only "it
 has a name". A walker deciding between a ring and a one-way traverse deserves
 better, so the shape is MEASURED here and travels in the route document like
