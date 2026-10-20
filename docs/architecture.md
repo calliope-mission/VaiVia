@@ -1,17 +1,19 @@
-# Architecture — Graph Data Model
+# Graph data model (Neo4j)
 
-This document describes the Neo4j schema, node/relationship design decisions, and the two-source data strategy behind **VaiVia**.
+What Neo4j holds. It is a reader rebuilt from PostGIS and OSM; it holds nothing that
+cannot be rebuilt. Routes are not drawn here: the pack planner draws them
+(`docs/route-design.md`).
 
----
+Two kinds of data live in it:
 
-## Design Philosophy
+- **OSM network and places**: `(:Segment)`, `(:Intersection)`, `(:POI)`, `(:Region)`,
+  loaded by `backend/ingestion/osm_ingest.py`.
+- **Saved routes**: `(:Route)`, `(:Start)`, `(:Place)`, written when a user keeps a
+  route (`backend/graph/save_route.cypher`).
 
-The core principle is **separation of concerns**:
-
-- **OSM** owns geometry — it provides the physical world: paths, road surfaces, GPS coordinates, and raw POIs.
-- **Trailforks** owns human meaning — it provides curated loops, difficulty ratings, named trails, and community descriptions.
-
-Neither source is complete on its own. The graph links them without forcing a lossy merge.
+`(:Trail)` is empty in production. Its only writer is `trailforks_ingest --mock`, a
+synthetic test fixture. No Trailforks data has ever entered the system
+(`docs/licensing.md`).
 
 ---
 
@@ -19,17 +21,17 @@ Neither source is complete on its own. The graph links them without forcing a lo
 
 ### `(:Trail)`
 
-A curated, named trail loop sourced from Trailforks.
+A named trail. Empty in production; the test fixture fills it for `search_trails` and semantic search.
 
 | Property | Type | Description |
 |---|---|---|
-| `id` | `STRING` | Unique Trailforks ID |
+| `id` | `STRING` | Fixture trail id |
 | `name` | `STRING` | Human-readable name |
 | `activity` | `STRING` | `mtb` \| `hike` \| `mixed` |
 | `difficulty` | `STRING` | `Easy`, `Intermediate`, `Difficult`, `Pro` |
 | `difficulty_level` | `INTEGER` | 1–4 numeric mirror of `difficulty`, for range filters |
 | `difficulty_notes` | `STRING` | Free text: critical points, family-aptness, hazards prose |
-| `description` | `STRING` | Trailforks description (embedding source) |
+| `description` | `STRING` | Description (embedding source) |
 | `landscape_description` | `STRING` | Landscape and path character (embedding source) |
 | `total_distance_m` | `FLOAT` | Total length in **metres** |
 | `elevation_gain_m` / `elevation_loss_m` | `FLOAT` | Total ascent / descent (null until backfill where source lacks it) |
@@ -37,8 +39,8 @@ A curated, named trail loop sourced from Trailforks.
 | `duration_mtb_min` | `INTEGER` | Speed-by-difficulty + climb estimate; null if hike-only |
 | `best_seasons` | `LIST<STRING>` | e.g. `['spring','summer','autumn']` |
 | `seasonal_hazards` | `LIST<STRING>` | e.g. `['snow','ice','mud_after_rain']` |
-| `source` | `STRING` | Always `trailforks` for this label |
-| `description_embedding` | `LIST<FLOAT>` | Embedding of description + landscape + difficulty notes (Phase 3) |
+| `source` | `STRING` | `trailforks` (the synthetic fixture) |
+| `description_embedding` | `LIST<FLOAT>` | Embedding of description + landscape + difficulty notes |
 
 ---
 
@@ -88,10 +90,8 @@ multipolygon relations, not nodes, and for a large one the centroid is not
 where the place is: Lago di Como's sits **5,122 m out on the water**, so any
 proximity test against it declares that no path in the region goes near the
 lake. What a walker means by "around the lake" is the shore, so an area keeps
-its outline and `graph/route_context.py::poi_distance_to_route` measures to the
-boundary for areas and to the point for nodes. `extent_m` exists so the Cypher
-bounding step can widen its radius per-POI (`$radius_m + p.extent_m`) and let
-the exact check in Python see the candidate at all.
+its outline (`boundary`) and its reach (`extent_m`). Ingestion writes both; no
+backend query reads them yet.
 
 ---
 
@@ -111,7 +111,7 @@ A spatial bounding area (city, park, municipality) used to group trails geograph
 ```
 (:Trail)-[:COMPOSED_OF {seq: INTEGER, match_confidence: FLOAT}]->(:Segment)
 ```
-Links a Trailforks trail to the OSM segments that make up its route, **in order**.
+Links a (fixture) trail to the OSM segments that make up its route, **in order**.
 Created during spatial matching (proximity ≤ 20 m, plus `highway_type`/`surface`
 compatibility). `seq` (0-based) makes distance-along-trail queries (e.g. "hut at
 the halfway point") computable; `match_confidence` records match quality. This is
@@ -168,10 +168,26 @@ users actually filter on (trails, POIs) — not a 4-hop traversal.
 
 ---
 
-> **Note:** an earlier draft had a separate `(:Trail)-[:MAPS_TO]->(:Segment)`
-> relationship alongside `COMPOSED_OF`. It was dropped: both had identical
-> endpoints and creation rules. `COMPOSED_OF {seq, match_confidence}` is the
-> single, ordered spatial-match link.
+```
+(:Trail)-[:NEAR_POI]->(:POI)
+```
+Read by the trail templates in `queries.cypher`; nothing writes it today.
+
+---
+
+### Saved routes
+
+When a user keeps a route, `save_route.cypher` writes:
+
+```
+(:Route {route_id, …card fields, run_id, saved_at})
+  -[:PASSES {seq, offset_m, distance_along_m, is_start}]->(:Place {place_id, kind, name, ele_m, location})
+(:Route)-[:STARTS_AT {nearest_m}]->(:Start {vertex_id, names, car_free, start_classes, reachable_<season>, location})
+```
+
+`route_id` comes from the route's geometry. The geometry itself lives in the route
+document, never in the graph. `routes_by_ids` reads these nodes. `:Start` is keyed on a
+pack vertex id, which changes between packs (`docs/fragilities.md` #18).
 
 ## Full Schema Diagram
 
@@ -185,7 +201,7 @@ users actually filter on (trails, POIs) — not a 4-hop traversal.
   └──────────┘                      └──────────────┘              └──────────┘
 
   Routing graph:
-  ┌──────────────┐  CONNECTS_TO {distance, elevation_change, osm_way_id}
+  ┌──────────────┐  CONNECTS_TO {distance_m, cost_m, elevation_*}
   │:Intersection │ ─────────────────────────────────────────▶ ┌──────────────┐
   └──────────────┘                                            │:Intersection │
                                                               └──────────────┘
@@ -195,7 +211,7 @@ users actually filter on (trails, POIs) — not a 4-hop traversal.
 
 ## Indexes & Constraints
 
-Defined in [`graph/schema.cypher`](../graph/schema.cypher). Summary:
+Defined in [`backend/graph/schema.cypher`](../backend/graph/schema.cypher). Summary:
 
 | Target | Type | Purpose |
 |---|---|---|
@@ -203,22 +219,29 @@ Defined in [`graph/schema.cypher`](../graph/schema.cypher). Summary:
 | `Segment.osm_way_id` | Uniqueness constraint | Deduplication |
 | `Intersection.osm_node_id` | Uniqueness constraint | Deduplication |
 | `POI.osm_id` | Uniqueness constraint | Deduplication |
+| `Region.name`, `Route.route_id` | Uniqueness constraint | Deduplication |
 | `Intersection.location` | Spatial point index | `distance()` queries |
 | `POI.location` | Spatial point index | `distance()` queries |
 | `Segment.location` | Spatial point index | "trails near X" queries |
-| `Trail.description_embedding` | Vector index (1536-dim) | Semantic search (Phase 3) |
+| `Trail.description_embedding` | Vector index (1536-dim) | Semantic search |
 | `Trail.difficulty_level`, `Trail.activity` | Range index | Filter queries |
 | `Trail.total_distance_m`, `Trail.duration_hike_min`, `Trail.duration_mtb_min`, `Trail.elevation_gain_m` | Range index | Distance/time/effort range filters |
 | `POI.type` | Range index | Filter queries |
+| `POI.name` | Fulltext index (`poi_name_fulltext`) | Place lookup by name |
+| `Route.distance_m`, `Route.score`, `Route.trailhead_id` | Range index | Saved-route filters |
+| `Trailhead.trailhead_id`, `Trailhead.location` | Constraint, point index | Left from the catalogue era; nothing writes `:Trailhead` |
 
 ---
 
 ## Routing Strategy
 
-Neo4j's graph traversal excels at semantic multi-hop queries (Trail → Segment → POI). Route DRAWING left the graph entirely in Phase 12: routes are built at ask time over the exported pack by `shared/routes/` (`docs/route-design.md`), and Neo4j reads the route documents that fall out of it.
+No route is drawn or walked in the graph. Routes, A-to-B included, are drawn at ask
+time over the exported pack by `shared/routes/` (`docs/route-design.md`). The graph's
+3,195 POIs lack most villages and peaks, which is why A-to-B names resolve from the
+pack's places first.
 
-No A-to-B walk is left in the graph either (`fix/route-on-pack`, 2026-09-29). `/chat`'s RouteIntent used to snap two named places to intersections and run a bounded, hop-minimising `shortestPath`; its places came from the graph's 3,195 POIs, which lack most villages and peaks, so "a route to Canto Alto" almost always answered "nothing matched". An A-to-B ask is now drawn as an outing with a named start and a named end, there and back over the pack like every other route; `RouteIntent` remains only as the names the model extracts.
+GDS is on no serving path. `graph_project_routing` / `graph_drop_routing` remain only
+for `scripts.check_graph_connectivity`, which runs WCC to find islands (fragility #9).
 
-GDS is no longer on any serving path. R7 deleted `POST /routes` (its only caller) with `route_gds_dijkstra` and `intersection_locations`; `graph_project_routing` / `graph_drop_routing` remain for `scripts.check_graph_connectivity`, which runs WCC to find islands (fragility #9).
-
-See [`docs/query-examples.md`](query-examples.md) for Cypher patterns.
+Query templates: `backend/graph/queries.cypher`. Hand-written examples:
+[`docs/query-examples.md`](query-examples.md).
