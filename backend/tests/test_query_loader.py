@@ -18,7 +18,6 @@ EXPECTED = {
     "graph_project_routing",
     "graph_drop_routing",
     "healthcheck",
-    "graph_counts",
     # The saved-route templates: the favourites 404 check and the hydrate.
     "route_exists",
     "routes_by_ids",
@@ -62,7 +61,7 @@ def test_empty_body_is_rejected():
 #: `graph_` prefix: they mutate the GDS catalogue, not graph data
 #: (gds.graph.project reads, gds.graph.drop trips the regex on DROP). A prefix
 #: would quietly extend the exemption to every future `graph_*` template —
-#: graph_counts and graph_extent are ordinary reads and are checked like the
+#: graph_extent is an ordinary read and is checked like the
 #: rest.
 PROJECTION_LIFECYCLE = {"graph_project_routing", "graph_drop_routing"}
 

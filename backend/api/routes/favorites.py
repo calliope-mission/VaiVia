@@ -28,6 +28,8 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from api.deps import DbDep, UserDep
+from api.routes.routing import hydrate
+from core.config import get_settings
 
 router = APIRouter(tags=["favorites"])
 
@@ -129,13 +131,8 @@ async def list_favorites(
     search answer. Order is the user's saved order — the graph does not know
     it, so the re-sort happens here.
     """
-    ids = await _store(request).ids(user_id)
-    rows = await db.run_named("routes_by_ids", route_ids=ids) if ids else []
-    by_id = {row["id"]: row for row in rows}
-    return FavoritesList(
-        routes=[by_id[i] for i in ids if i in by_id],
-        missing=[i for i in ids if i not in by_id],
-    )
+    routes, missing = await hydrate(db, await _store(request).ids(user_id))
+    return FavoritesList(routes=routes, missing=missing)
 
 
 @router.post("/routes/{route_id}/favorite", response_model=FavoriteState)
@@ -164,7 +161,6 @@ async def set_favorite(
                     status_code=404, detail=f"unknown route {route_id!r}"
                 )
             from chat.save_route import save_drawn_route
-            from core.config import get_settings
 
             documents_dir = get_settings().route_documents_dir
             if not documents_dir:

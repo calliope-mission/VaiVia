@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, model_validator
 from api.deps import DbDep, UserDep
 from chat.orchestrator import ChatEvent, ChatOrchestrator, QuotaExceeded
 from core.config import get_settings
+from core.geo import in_bbox
 
 logger = logging.getLogger(__name__)
 
@@ -34,9 +35,9 @@ class NearPoint(BaseModel):
 
     @model_validator(mode="after")
     def _inside_coverage(self) -> "NearPoint":
-        for _name, (lat_min, lon_min, lat_max, lon_max) in get_settings().region_list:
-            if lat_min <= self.lat <= lat_max and lon_min <= self.lon <= lon_max:
-                return self
+        point = (self.lat, self.lon)
+        if any(in_bbox(point, bbox) for _name, bbox in get_settings().region_list):
+            return self
         raise ValueError("near is outside the covered regions")
 
 

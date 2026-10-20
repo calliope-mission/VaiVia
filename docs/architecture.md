@@ -228,8 +228,6 @@ Defined in [`backend/graph/schema.cypher`](../backend/graph/schema.cypher). Summ
 | `Trail.total_distance_m`, `Trail.duration_hike_min`, `Trail.duration_mtb_min`, `Trail.elevation_gain_m` | Range index | Distance/time/effort range filters |
 | `POI.type` | Range index | Filter queries |
 | `POI.name` | Fulltext index (`poi_name_fulltext`) | Place lookup by name |
-| `Route.distance_m`, `Route.score`, `Route.trailhead_id` | Range index | Saved-route filters |
-| `Trailhead.trailhead_id`, `Trailhead.location` | Constraint, point index | Left from the catalogue era; nothing writes `:Trailhead` |
 
 ---
 

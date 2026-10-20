@@ -22,9 +22,6 @@ from chat.intents import (
 
 MAX_SUBQUERIES = 4
 
-# A stated loop distance narrower than this fraction of itself is treated as a
-# point estimate rather than a real interval, and widened.
-
 # Offered when the user gives us nothing actionable — each one is a complete
 # question they can answer in a word or two, chosen to map onto an indexed
 # filter or the vector index.
@@ -154,11 +151,7 @@ def sanitize(intent: TrailSearchIntent) -> TrailSearchIntent:
     little wider; that degrades gracefully, where the alternative returns
     nothing.
     """
-    for name in _MIN_OF_MAX:
-        value = getattr(intent, name)
-        if value is not None and value <= 0:
-            setattr(intent, name, None)
-    for name in _MAX_OF_MIN:
+    for name in _MIN_OF_MAX + _MAX_OF_MIN:
         value = getattr(intent, name)
         if value is not None and value <= 0:
             setattr(intent, name, None)
@@ -236,20 +229,14 @@ def merge_searches(intents: list[TrailSearchIntent]) -> TrailSearchIntent:
     """Tightest-wins merge: every atomic constraint must hold in the result."""
     merged = TrailSearchIntent()
     for intent in intents:
-        for name in _MIN_OF_MAX:
-            values = [
-                v
-                for v in (getattr(merged, name), getattr(intent, name))
-                if v is not None
-            ]
-            setattr(merged, name, min(values) if values else None)
-        for name in _MAX_OF_MIN:
-            values = [
-                v
-                for v in (getattr(merged, name), getattr(intent, name))
-                if v is not None
-            ]
-            setattr(merged, name, max(values) if values else None)
+        for names, pick in ((_MIN_OF_MAX, min), (_MAX_OF_MIN, max)):
+            for name in names:
+                values = [
+                    v
+                    for v in (getattr(merged, name), getattr(intent, name))
+                    if v is not None
+                ]
+                setattr(merged, name, pick(values) if values else None)
         for name in _LIST_FIELDS:
             current = getattr(merged, name)
             for item in getattr(intent, name):
@@ -275,7 +262,7 @@ def compose(subqueries: list[Intent]) -> ComposedPlan:
         under-specified -> clarify with suggestions that drive a good search.
     """
     # The clarify scan reads the WHOLE plan, before the cap. A clarify poisons
-    # the turn (CLAUDE.md), and truncating first meant a fifth subquery could
+    # the turn (docs/decisions.md), and truncating first meant a fifth subquery could
     # carry the refusal while the four runnable ones in front of it went to the
     # graph — the guarantee broken by an off-by-a-cap, on exactly the
     # adversarial input the guarantee exists for.
@@ -499,8 +486,8 @@ def standing_dump(plan: ComposedPlan) -> dict | None:
 def standing_load(data: dict | None) -> ComposedPlan | None:
     """The inverse, defensive: jsonb written by an older build, or by nothing,
     must degrade to "no standing plan", never to a crash mid-turn. A "routes"
-    key from before RouteIntent was retired is ignored — a route was never a
-    constraint in force."""
+    key from an older build is ignored — a route was never a constraint in
+    force."""
     if not isinstance(data, dict):
         return None
     try:

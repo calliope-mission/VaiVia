@@ -48,6 +48,7 @@ from core.config import get_settings
 from core.embeddings import Embedder
 from core.text import lucene_escape
 from graph.neo4j_client import Neo4jClient
+from graph.trails import embedded_trail_count, search_params
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +130,13 @@ def _answer_view(results: dict[str, Any]) -> dict[str, Any]:
                 for row in view[key][:ANSWER_RESULT_LIMIT]
             ]
     return view
+
+
+def _clarified(
+    question: str, suggestions: list[str], **extra: Any
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A turn that asks instead of answers: the results block and no refs."""
+    return {"clarification": question, "suggestions": suggestions, **extra}, {}
 
 
 @dataclass
@@ -359,10 +367,7 @@ class ChatOrchestrator:
         """Composed plan -> named templates. The only place plans touch the graph."""
         if plan.is_clarify:
             assert plan.clarify is not None
-            return {
-                "clarification": plan.clarify.question,
-                "suggestions": plan.clarify.suggestions,
-            }, {}
+            return _clarified(plan.clarify.question, plan.clarify.suggestions)
 
         results: dict[str, Any] = {}
         refs: dict[str, Any] = {}
@@ -376,14 +381,12 @@ class ChatOrchestrator:
             # is nothing behind it to fall back to. Say so rather than
             # streaming an empty result list, which reads as "nothing exists".
             # Production cannot reach this: REQUIRE_PACK refuses to boot.
-            return {
-                "clarification": (
-                    "I cannot draw routes right now — the route data is not "
-                    "loaded. Ask about a named trail instead, or try again "
-                    "shortly."
-                ),
-                "suggestions": [],
-            }, {}
+            return _clarified(
+                "I cannot draw routes right now — the route data is not "
+                "loaded. Ask about a named trail instead, or try again "
+                "shortly.",
+                [],
+            )
 
         if plan.outing is not None:
             # Coverage speaks with the pack's own gazetteer (R5): the areas
@@ -392,30 +395,25 @@ class ChatOrchestrator:
                 plan.outing, gazetteer=self._planner.gazetteer or None
             )
             if isinstance(compiled, ClarifyIntent):
-                return {
-                    "clarification": compiled.question,
-                    "suggestions": compiled.suggestions,
-                }, {}
+                return _clarified(compiled.question, compiled.suggestions)
             anchor, unknown = await self._outing_anchor(plan, compiled)
             if unknown is not None:
                 # A start nobody can place must be said: drawing from some
                 # other start would answer a question that was not asked.
-                return {
-                    "clarification": (
-                        f"I do not know a place called {unknown!r} in the area "
-                        "VaiVia covers. Try a nearby town or trailhead?"
-                    ),
-                    "suggestions": ["a loop from Lecco", "a hike from Bergamo"],
-                }, {}
+                return _clarified(
+                    f"I do not know a place called {unknown!r} in the area "
+                    "VaiVia covers. Try a nearby town or trailhead?",
+                    ["a loop from Lecco", "a hike from Bergamo"],
+                )
             drawn = await asyncio.to_thread(
                 plan_outing, self._planner, compiled, anchor
             )
             if drawn.clarify is not None:
-                return {
-                    "clarification": drawn.clarify.question,
-                    "suggestions": drawn.clarify.suggestions,
-                    "counts": drawn.counts,
-                }, {}
+                return _clarified(
+                    drawn.clarify.question,
+                    drawn.clarify.suggestions,
+                    counts=drawn.counts,
+                )
             cards = [dict(r["card"]) for r in drawn.routes]
             ordinals = self._remember(
                 conversation_id, [r["document"] for r in drawn.routes]
@@ -489,7 +487,8 @@ class ChatOrchestrator:
             if not name:
                 continue
             if self._planner is not None:
-                point = resolve_place(self._planner.pack, name)
+                # ~30 ms of pure Python over every place name: off the loop.
+                point = await asyncio.to_thread(resolve_place, self._planner.pack, name)
                 if point is not None:
                     return point, None
             rows = await self._find_poi(name)
@@ -507,27 +506,15 @@ class ChatOrchestrator:
             intent.max_difficulty_level, intent.family_friendly
         )
 
-        params: dict[str, Any] = dict(
-            activity=intent.activity,
-            min_difficulty_level=intent.min_difficulty_level,
-            max_difficulty_level=max_level,
-            min_distance_m=intent.min_distance_m,
-            max_distance_m=intent.max_distance_m,
-            min_elevation_gain_m=intent.min_elevation_gain_m,
-            max_elevation_gain_m=intent.max_elevation_gain_m,
-            poi_types=list(intent.poi_types),
-            surface_exclusions=list(intent.surface_exclusions),
-            season=intent.season,
-            exclude_hazards=list(intent.exclude_hazards),
-            region=intent.region,
-        )
+        params = search_params(intent, max_difficulty_level=max_level)
 
-        semantic_unavailable = False
-        rows: list[dict[str, Any]]
+        # A theme with no embedder or an empty index is 503-until-populated
+        # (docs/decisions.md): in a chat turn that means saying so, then
+        # answering from the structured filters alone.
+        semantic_unavailable = theme is not None
+        rows: list[dict[str, Any]] | None = None
         if theme is not None and self._embedder is not None:
-            status = await self._db.run_named("count_embedded_trails")
-            embedded = status[0]["embedded"] if status else 0
-            if embedded:
+            if await embedded_trail_count(self._db):
                 [embedding] = await self._embedder.embed_texts([theme])
                 rows = _strong_matches(
                     await self._db.run_named(
@@ -538,16 +525,8 @@ class ChatOrchestrator:
                         **params,
                     )
                 )
-            else:
-                # 503-until-populated (CLAUDE.md) — in a chat turn that means
-                # saying so, then answering from the structured filters alone.
-                semantic_unavailable = True
-                rows = await self._db.run_named(
-                    "search_trails", limit=CARD_RESULT_LIMIT, **params
-                )
-        else:
-            if theme is not None:
-                semantic_unavailable = True
+                semantic_unavailable = False
+        if rows is None:
             rows = await self._db.run_named(
                 "search_trails", limit=CARD_RESULT_LIMIT, **params
             )
