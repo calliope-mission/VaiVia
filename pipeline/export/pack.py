@@ -1,16 +1,14 @@
 """Export the pack: the routable network as numpy arrays, for the planner.
 
-docs/route-design.md. The catalogue of pre-drawn routes retires; what the
-backend loads instead is this — every routable edge with its costs, tags,
+docs/route-design.md. What the backend loads is this — every routable edge with its costs, tags,
 geometry and profile, every vertex, every place — and it draws routes over it
 at ask time. The format lives in `vaivia_routes.pack` (shared/routes), which
 also validates the pack before it is written; this module only pulls the rows
 and shapes them.
 
 What is exported is exactly what `catalogue.v_edges_foot` and `v_edges_bike`
-route over today, so a route the planner draws over the pack and one the
-factory drew with pgr_dijkstra walk the same arcs at the same costs (the
-parity test in slice 2 holds them to it). Edges routable by neither activity
+route over, arcs and costs alike (the parity test in shared/routes holds the
+planner to the retired catalogue's 627 routes). Edges routable by neither activity
 stay in PostGIS: the pack is for drawing, and the review bundle is for looking.
 
 Run from pipeline/ (network built, elevation sampled, places snapped):
@@ -32,10 +30,8 @@ import numpy as np
 import shapely
 from vaivia_routes import pack
 
-from core import connect
+from core import REPO_ROOT, connect, finish_run
 from export.route_documents import SOURCES
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Directional costs come from the 0005 views, not recomputed here, so oneway
 # stays decided in one place. LEFT JOIN: an edge routable by foot only has no
@@ -192,15 +188,21 @@ def travel_arrays(
     for col, place_i in enumerate(start_places):
         start_vertex_cols.setdefault(int(a["place_vertex"][place_i]), []).append(col)
 
+    # start_vertex is a source_map vertex_id; the pack indexes vertices. One
+    # vector lookup for every row, not one searchsorted per row.
     vertex_ids = a["vertex_id"]
+    wanted = np.array([r[1] for r in drive_rows], dtype=np.int64)
+    found = np.searchsorted(vertex_ids, wanted)
+    inside = found < len(vertex_ids)
+    inside[inside] = vertex_ids[found[inside]] == wanted[inside]
     drive_by_row: dict[int, dict[int, float]] = {}
-    for settlement_sid, start_vertex, minutes in drive_rows:
+    for (settlement_sid, _vertex, minutes), vi, ok in zip(
+        drive_rows, found.tolist(), inside.tolist()
+    ):
         row = key_index.get(("settlement", settlement_sid))
-        # start_vertex is a source_map vertex_id; the pack indexes vertices
-        vi = np.searchsorted(vertex_ids, start_vertex)
-        if row is None or vi >= len(vertex_ids) or vertex_ids[vi] != start_vertex:
+        if row is None or not ok:
             continue
-        for col in start_vertex_cols.get(int(vi), ()):
+        for col in start_vertex_cols.get(vi, ()):
             drive_by_row.setdefault(row, {})[col] = minutes
     rows = sorted(drive_by_row)
     d, s = len(rows), len(start_places)
@@ -241,9 +243,8 @@ def reach_arrays(a: dict[str, np.ndarray], codes: dict[str, list[str]]) -> None:
     }
     if counts["V"] == 0:
         a["start_trail_share_5km"] = np.full(counts["K"], np.nan, dtype=np.float32)
-        a["potential"] = np.empty(0, dtype=np.float16).reshape(-1)
-        # Q rows over zero vertices is still Q*0 = 0 entries; validate agrees.
-        a["potential"] = np.zeros(len(codes["place_kind"]) * 0, dtype=np.float16)
+        # Q rows over zero vertices is Q*0 = 0 entries; validate agrees.
+        a["potential"] = np.zeros(0, dtype=np.float16)
         return
     net = Network.build(
         pack.Pack(
@@ -255,9 +256,10 @@ def reach_arrays(a: dict[str, np.ndarray], codes: dict[str, list[str]]) -> None:
     off_road_code = np.array(
         [i for i, h in enumerate(highway_table) if h in OFF_ROAD_HIGHWAYS]
     )
-    edge_off_road = np.isin(a["edge_highway"], off_road_code)
-    length = a["edge_length_m"]
-    u, v = a["edge_u"], a["edge_v"]
+    # Only off-road edges count, so look only at them inside the loop.
+    off_road = np.flatnonzero(np.isin(a["edge_highway"], off_road_code))
+    length = a["edge_length_m"][off_road]
+    u, v = a["edge_u"][off_road], a["edge_v"][off_road]
 
     share = np.full(counts["K"], np.nan, dtype=np.float32)
     start_places = np.flatnonzero(a["place_is_start"])
@@ -265,9 +267,8 @@ def reach_arrays(a: dict[str, np.ndarray], codes: dict[str, list[str]]) -> None:
     for i in start_places:
         by_vertex.setdefault(int(a["place_vertex"][i]), []).append(int(i))
     for vertex, place_rows in by_vertex.items():
-        dist = net.field_from(vertex, 5000.0)
-        opened = edge_off_road & ((dist[u] <= 5000.0) | (dist[v] <= 5000.0))
-        metres = float(length[opened].sum())
+        reached = net.field_from(vertex, 5000.0) <= 5000.0
+        metres = float(length[reached[u] | reached[v]].sum())
         for i in place_rows:
             share[i] = metres
     a["start_trail_share_5km"] = share
@@ -432,11 +433,7 @@ def main() -> None:
         }
         pack.write(out, arrays, manifest)
         size = (out / pack.NETWORK).stat().st_size
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s "
-            "WHERE run_id = %s",
-            (json.dumps({**counts, "bytes": size}), run_id),
-        )
+        finish_run(conn, run_id, {**counts, "bytes": size})
     print(f"wrote {out} ({size / 1e6:.1f} MB)")
 
 

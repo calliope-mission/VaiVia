@@ -15,15 +15,13 @@ Run from pipeline/ (load.gtfs done, zip still on disk):
 from __future__ import annotations
 
 import argparse
-import csv
-import io
 import itertools
-import json
 import time
 import uuid
 import zipfile
 
-from core import connect
+from core import connect, finish_run, start_run
+from load.gtfs import read
 
 
 def parse_hms(value: str) -> int | None:
@@ -106,8 +104,10 @@ def main() -> None:
     run_id = f"rail-{uuid.uuid4().hex[:8]}"
     started = time.monotonic()
 
-    with zipfile.ZipFile(args.zip) as z, z.open("stop_times.txt") as fh:
-        stop_times = list(csv.DictReader(io.TextIOWrapper(fh, encoding="utf-8-sig")))
+    with zipfile.ZipFile(args.zip) as z:
+        if "stop_times.txt" not in z.namelist():
+            raise SystemExit(f"no stop_times.txt in {args.zip}")
+        stop_times = read(z, "stop_times.txt")
     legs = leg_minutes(stop_times)
     print(f"{len(legs):,} directed legs from {len(stop_times):,} stop_times")
 
@@ -124,11 +124,7 @@ def main() -> None:
         if args.dry_run:
             print("--dry-run: nothing written.")
             return
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) "
-            "VALUES (%s, 'rail', %s)",
-            (run_id, json.dumps({"builder": "curate.rail", "feed": args.feed})),
-        )
+        start_run(conn, run_id, "rail", {"builder": "curate.rail", "feed": args.feed})
         conn.execute("TRUNCATE staging.rail_min")
         with (
             conn.cursor() as cur,
@@ -141,11 +137,7 @@ def main() -> None:
                 copy.write_row(
                     (f"{args.feed}:{a}", f"{args.feed}:{b}", minutes, run_id)
                 )
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s "
-            "WHERE run_id = %s",
-            (json.dumps({"pairs": len(matrix), "stations": len(stations)}), run_id),
-        )
+        finish_run(conn, run_id, {"pairs": len(matrix), "stations": len(stations)})
     print(f"done (run {run_id})")
 
 

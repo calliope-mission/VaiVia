@@ -16,10 +16,6 @@ dependencies = [
     # through read_postgis needs it (core.sqlalchemy_url spells the dialect).
     "sqlalchemy>=2.0",
     "matplotlib>=3.8", # near-miss histograms, profile renders
-    # The route document is the product (docs/route-document.md), and its schema
-    # is a contract other tiers read. Validating the emitter against it in the
-    # test suite is what stops the contract and the producer drifting apart.
-    "jsonschema>=4.0",
     "contextily>=1.7.1",
     # The pack (docs/route-design.md): the network the planner draws over,
     # exported by export.pack in the format shared/routes defines. numpy was
@@ -42,7 +38,9 @@ vaivia-routes = { path = "../shared/routes", editable = true }
 notebook = ["ipykernel>=6", "nbconvert>=7", "jupyter-client>=8"]
 dev = [
     "pytest>=8.0",
-    "pytest-asyncio>=0.23",
+    # The route document schema is a contract other tiers read; the tests
+    # validate the emitter against it, so the two cannot drift apart.
+    "jsonschema>=4.0",
     "ruff>=0.6",
     "black>=24.0",
 ]

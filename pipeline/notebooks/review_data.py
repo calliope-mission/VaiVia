@@ -43,7 +43,6 @@ from export.review_bundle import ISSUES, SETTLED, STATE
 # like it came from the same place.
 INK = "#333333"
 GREY = "#888888"
-FAINT = "#dddddd"
 BLUE = "#4a6fa5"
 RED = "#a5484a"
 GREEN = "#4a8a5c"
@@ -53,7 +52,6 @@ SAND = "#c8a45c"
 #: high. Index 0 is the `0 ...` / `1 ...` category, and so on down.
 SEQUENCE = ["#3f6fb0", "#6f9fd0", "#9fc4e0", "#e8c35a", "#d98b45", "#b5453f"]
 
-DPI = 130
 
 #: Tiles are in Web Mercator, so anything drawn over them has to be too. The
 #: store is 4326 (core.CRS_STORAGE) and measurement happens in UTM
@@ -98,16 +96,6 @@ def _tiles(frame: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return frame.to_crs(CRS_TILES)
 
 
-def _url() -> str:
-    """The SQLAlchemy URL, which is not the same string as the psycopg one.
-
-    A bare postgresql:// resolves to psycopg2, which this project deliberately
-    does not install; geopandas builds an engine internally, so anything going
-    through read_postgis needs the +psycopg form.
-    """
-    return sqlalchemy_url()
-
-
 def frame(sql: str, **params) -> pd.DataFrame:
     """A query as a plain frame, run the way the bundle runs it.
 
@@ -126,7 +114,9 @@ def frame(sql: str, **params) -> pd.DataFrame:
 
 def geoframe(sql: str, **params) -> gpd.GeoDataFrame:
     """A query as a GeoDataFrame. The geometry column is always `geom`."""
-    return gpd.read_postgis(sql, _url(), geom_col="geom", params=params or None)
+    return gpd.read_postgis(
+        sql, sqlalchemy_url(), geom_col="geom", params=params or None
+    )
 
 
 # --------------------------------------------------------------------------

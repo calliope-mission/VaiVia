@@ -129,19 +129,14 @@ def seasons_block(rows: list[tuple]) -> dict[str, bool]:
             "unverified": False,
         }
     months: set[int] = set()
-    dated = False
     for _cls, _name, _car_free, _cost, service_start, service_end in rows:
         if service_start and service_end:
-            dated = True
             months |= months_of(service_start, service_end)
     seasons = {
         season: bool(months & set(SEASON_MONTHS[season])) for season in SEASON_MONTHS
     }
     # Transit-only is ALWAYS unverified: the feed proves service only inside
-    # its published window (and an uncalendared stop proves nothing at all —
-    # `dated` exists so a reader of this code sees the case was considered,
-    # not because it changes the verdict).
-    del dated
+    # its published window, and an uncalendared stop proves nothing at all.
     seasons["unverified"] = True
     return seasons
 

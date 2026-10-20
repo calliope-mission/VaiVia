@@ -20,7 +20,7 @@ import json
 import time
 import uuid
 
-from core import connect
+from core import connect, finish_run, start_run
 
 #: km/h by class where maxspeed is untagged, scaled by REAL_SPEED_FACTOR —
 #: posted limits are not journey speeds on valley roads. Product estimates,
@@ -57,13 +57,12 @@ SNAP_M = 2000.0
 NODE_AND_COST = """
 INSERT INTO staging.car_edge (way_id, length_m, cost_s, reverse_cost_s, geom)
 SELECT r.way_id,
-       ST_Length(seg.geom::geography),
-       ST_Length(seg.geom::geography) / (%(factor)s * best.kmh / 3.6),
+       len.m,
+       -- oneway='-1' means digitised AGAINST travel: forward forbidden.
+       CASE WHEN r.oneway = '-1' THEN -1 ELSE len.m / (%(factor)s * best.kmh / 3.6) END,
        CASE
            WHEN r.oneway IN ('yes', '1', 'true') THEN -1
-           WHEN r.oneway = '-1' THEN
-               ST_Length(seg.geom::geography) / (%(factor)s * best.kmh / 3.6)
-           ELSE ST_Length(seg.geom::geography) / (%(factor)s * best.kmh / 3.6)
+           ELSE len.m / (%(factor)s * best.kmh / 3.6)
        END,
        seg.geom
 FROM (
@@ -84,16 +83,9 @@ JOIN LATERAL (
         ELSE (%(class_kmh)s::jsonb ->> r.highway)::float
     END AS kmh
 ) best ON true
+CROSS JOIN LATERAL (SELECT ST_Length(seg.geom::geography) AS m) len
 WHERE ST_GeometryType(seg.geom) = 'ST_LineString'
-  AND ST_Length(seg.geom::geography) > 0
-"""
-
-# oneway='-1' means digitised AGAINST travel: forward forbidden, reverse open.
-FIX_REVERSED = """
-UPDATE staging.car_edge e
-SET cost_s = -1
-FROM staging.car_road r
-WHERE r.way_id = e.way_id AND r.oneway = '-1'
+  AND len.m > 0
 """
 
 TOPOLOGY = "SELECT pgr_createTopology('staging.car_edge', 1e-6, 'geom', 'edge_id')"
@@ -152,7 +144,6 @@ def main() -> None:
             NODE_AND_COST,
             {"factor": REAL_SPEED_FACTOR, "class_kmh": json.dumps(CLASS_KMH)},
         )
-        conn.execute(FIX_REVERSED)
         conn.execute(TOPOLOGY)
         n_edges = conn.execute("SELECT count(*) FROM staging.car_edge").fetchone()[0]
         print(f"  {n_edges:,} noded drive edges, {time.monotonic() - started:.0f}s")
@@ -166,21 +157,17 @@ def main() -> None:
             print("--dry-run: matrix not computed, nothing written.")
             return
 
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) "
-            "VALUES (%s, 'drive', %s)",
-            (
-                run_id,
-                json.dumps(
-                    {
-                        "builder": "curate.drive",
-                        "real_speed_factor": REAL_SPEED_FACTOR,
-                        "snap_m": SNAP_M,
-                        "settlements": len(settlements),
-                        "starts": len(starts),
-                    }
-                ),
-            ),
+        start_run(
+            conn,
+            run_id,
+            "drive",
+            {
+                "builder": "curate.drive",
+                "real_speed_factor": REAL_SPEED_FACTOR,
+                "snap_m": SNAP_M,
+                "settlements": len(settlements),
+                "starts": len(starts),
+            },
         )
 
         # A start vertex can snap to the same road vertex as several others;
@@ -220,11 +207,7 @@ def main() -> None:
                 f"origins, {written:,} pairs, {time.monotonic() - started:.0f}s"
             )
 
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s "
-            "WHERE run_id = %s",
-            (json.dumps({"pairs": written, "edges": n_edges}), run_id),
-        )
+        finish_run(conn, run_id, {"pairs": written, "edges": n_edges})
     print(f"done: {written:,} drive pairs (run {run_id}) — layer: qa.v_drive_start")
 
 

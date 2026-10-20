@@ -60,9 +60,9 @@ from shapely import wkb as shapely_wkb
 from shapely.geometry import LineString, Point
 from shapely.ops import substring
 
-from core import connect
+from core import connect, finish_run, start_run
 from load.osm import ewkb4326
-from topology.build_network import line_length_m
+from topology.build_network import COMPONENTS, line_length_m
 from topology.levels import level_of, levels_compatible
 from topology.split import Coord
 
@@ -74,18 +74,6 @@ FROM qa.finding f, qa.latest_run r
 WHERE f.rule = %(rule)s AND f.run_id = r.run_id
 ORDER BY f.finding_id
 """
-
-# Recomputed after any repair: welds and drops both change connectivity, and a
-# stale component_id is what seeds a route on an island.
-COMPONENTS = """
-UPDATE source_map.vertex v
-SET component_id = c.component
-FROM pgr_connectedComponents(
-    'SELECT edge_id AS id, source, target, length_m AS cost FROM source_map.edge'
-) c
-WHERE v.vertex_id = c.node
-"""
-
 
 # ── Pure geometry, pinned by tests ────────────────────────────────────────────
 
@@ -638,20 +626,16 @@ def main() -> None:
         print(f"repairing findings from {latest[0]}")
 
         if not args.dry_run:
-            conn.execute(
-                "INSERT INTO provenance.build_run (run_id, stage, parameters)"
-                " VALUES (%s, 'topology', %s)",
-                (
-                    run_id,
-                    json.dumps(
-                        {
-                            "repair": True,
-                            "from_run": latest[0],
-                            "rules": selected,
-                            "min_length_m": args.min_length_m,
-                        }
-                    ),
-                ),
+            start_run(
+                conn,
+                run_id,
+                "topology",
+                {
+                    "repair": True,
+                    "from_run": latest[0],
+                    "rules": selected,
+                    "min_length_m": args.min_length_m,
+                },
             )
 
         counts: dict[str, int] = {}
@@ -743,10 +727,7 @@ def main() -> None:
                 "the pre-repair geometry. Re-run `python -m curate.urban`."
             )
 
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
         print(f"\nrun: {run_id}. Re-run topology.qa to see what is left.")
 
 
