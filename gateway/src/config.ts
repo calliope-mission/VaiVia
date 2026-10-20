@@ -8,7 +8,6 @@ export interface Config {
   port: number;
   host: string;
   logLevel: string;
-  nodeEnv: string;
   /** Origins allowed to call the gateway from a browser. */
   allowedOrigins: string[];
   backendUrl: string;
@@ -22,7 +21,7 @@ export interface Config {
   databaseUrl: string;
   rateLimit: { max: number; windowMs: number };
   dailyTokenQuotaPerUser: number;
-  /** Paths that require a valid Supabase JWT. Everything else is rejected. */
+  /** Upstream body and header timeout; long, so streamed chat replies are not cut off. */
   requestTimeoutMs: number;
 }
 
@@ -37,8 +36,7 @@ function required(name: string, value: string | undefined, isProd: boolean): str
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const nodeEnv = env.NODE_ENV ?? 'development';
-  const isProd = nodeEnv === 'production';
+  const isProd = (env.NODE_ENV ?? 'development') === 'production';
   const devNoAuth = env.GATEWAY_DEV_NO_AUTH === 'true';
 
   // A switch that disables authentication must not be one env var away from
@@ -55,7 +53,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.GATEWAY_PORT ?? 3001),
     host: env.GATEWAY_HOST ?? '0.0.0.0',
     logLevel: env.LOG_LEVEL ?? 'info',
-    nodeEnv,
     allowedOrigins: (env.ALLOWED_ORIGINS ?? 'http://localhost:3000')
       .split(',')
       .map((o) => o.trim())

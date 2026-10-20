@@ -10,7 +10,9 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY gateway/package.json gateway/package-lock.json ./
 RUN npm ci
-COPY gateway/ ./
+# Only what the build reads, so editing a test or the README keeps this layer.
+COPY gateway/tsconfig.json gateway/tsconfig.build.json ./
+COPY gateway/src ./src
 RUN npm run build
 
 FROM node:22-alpine

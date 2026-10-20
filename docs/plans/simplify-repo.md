@@ -1,7 +1,7 @@
 ---
 status: active
 step: beta-hardening
-next: S3 gateway/ on chore/simplify-gateway
+next: S4 pipeline/ on chore/simplify-pipeline
 ---
 
 # Simplify the repo
@@ -31,7 +31,9 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
       what code still cites, README rewritten. Branch `docs/simplify-docs`.
 - [x] S2 `infra/`: one env-file reader (`infra/lib.sh`), compose anchors
       (`docker compose config` unchanged), deploy pulls the images it skipped
-- [ ] S3 `gateway/`
+- [x] S3 `gateway/`: one `identify` per mode and no second token check per
+      request, quota decided per prefix at registration, `bearer()` test helper,
+      Dockerfile build layer keyed on `src/` only
 - [ ] S4 `pipeline/`
 - [ ] S5 `backend/`
 - [ ] S6 `frontend/`
@@ -72,6 +74,15 @@ From S2 (`infra/`, owner's call):
 - Backend and pipeline Dockerfiles: copy `shared/routes/pyproject.toml` before
   `uv sync`, so a route edit does not reinstall numpy and scipy.
 - `check.sh` could run the four areas in parallel.
+
+From S3 (`gateway/`, owner's call):
+- Drop the `x-user-email` header: no backend code reads it, and it carries
+  personal data. Then `AuthUser` shrinks to `{ id }`.
+- `test/authClaims.test.ts` "issuer pinning" only checks a constant against a
+  pattern; the other tests already cover issuer pinning.
+- Local `.env.example` sets `SUPABASE_URL=http://127.0.0.1:54321`, but the local
+  Supabase stamps `https://auth.vaivia.dev/auth/v1` as issuer, so a fresh
+  local login gets 401 unless `GATEWAY_DEV_NO_AUTH` is on.
 
 ## Decisions
 - S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;
