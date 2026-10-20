@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { GATEWAY_SECRET_HEADER, REQUEST_ID_HEADER } from '../src/app.js';
 import {
+  bearer,
   buildTestApp,
   makeKeys,
   signToken,
@@ -33,7 +34,7 @@ afterEach(async () => {
   upstream.requests.length = 0;
 });
 
-async function build(options: Parameters<typeof buildTestApp>[0] extends never ? never : Partial<Parameters<typeof buildTestApp>[0]> = {}) {
+async function build(options: Partial<Parameters<typeof buildTestApp>[0]> = {}) {
   app = await buildTestApp({ keys, backendUrl: upstream.url, ...options });
   return app;
 }
@@ -70,7 +71,7 @@ describe('authentication', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: {},
     });
     expect(response.statusCode).toBe(401);
@@ -82,7 +83,7 @@ describe('authentication', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: {},
     });
     expect(response.statusCode).toBe(401);
@@ -94,7 +95,7 @@ describe('authentication', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { activity: 'mtb' },
     });
     expect(response.statusCode).toBe(200);
@@ -109,7 +110,7 @@ describe('backend trust', () => {
     await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: {},
     });
     const forwarded = upstream.requests[0]!.headers;
@@ -123,7 +124,7 @@ describe('backend trust', () => {
     await app.inject({
       method: 'POST',
       url: '/chat',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message: 'hi' },
     });
     // The backend trusts x-user-id; it must not need (or receive) raw credentials.
@@ -136,7 +137,7 @@ describe('backend trust', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/feedback',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message_id: 'm1', conversation_id: 'c1', vote: -1 },
     });
     expect(response.statusCode).toBe(200);
@@ -150,7 +151,7 @@ describe('backend trust', () => {
     const response = await app.inject({
       method: 'GET',
       url: '/admin/secrets',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
     });
     expect(response.statusCode).toBe(404);
     expect(upstream.requests).toHaveLength(0);
@@ -189,7 +190,7 @@ describe('rate limiting', () => {
   it('returns 429 once the window limit is exceeded', async () => {
     await build({ config: { rateLimit: { max: 3, windowMs: 60_000 } } });
     const token = await signToken(keys);
-    const headers = { authorization: `Bearer ${token}` };
+    const headers = bearer(token);
 
     const codes: number[] = [];
     for (let i = 0; i < 5; i += 1) {
@@ -214,14 +215,14 @@ describe('rate limiting', () => {
       await app.inject({
         method: 'POST',
         url: '/trails/search',
-        headers: { authorization: `Bearer ${noisy}` },
+        headers: bearer(noisy),
         payload: {},
       });
     }
     const response = await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${quiet}` },
+      headers: bearer(quiet),
       payload: {},
     });
     expect(response.statusCode).toBe(200);
@@ -237,7 +238,7 @@ describe('LLM quota', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/chat',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message: 'find me a trail' },
     });
     expect(response.statusCode).toBe(429);
@@ -251,7 +252,7 @@ describe('LLM quota', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/chat',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message: 'find me a trail' },
     });
     expect(response.statusCode).toBe(200);
@@ -265,7 +266,7 @@ describe('LLM quota', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: {},
     });
     expect(response.statusCode).toBe(200);
@@ -274,7 +275,7 @@ describe('LLM quota', () => {
     const feedback = await app.inject({
       method: 'POST',
       url: '/feedback',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message_id: 'm1', conversation_id: 'c1', vote: -1 },
     });
     expect(feedback.statusCode).toBe(200);
@@ -292,7 +293,7 @@ describe('LLM quota', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/chat',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message: 'hi' },
     });
     expect(response.statusCode).toBe(200);
@@ -306,7 +307,7 @@ describe('observability', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/trails/search',
-      headers: { authorization: `Bearer ${token}`, [REQUEST_ID_HEADER]: 'trace-me-42' },
+      headers: { ...bearer(token), [REQUEST_ID_HEADER]: 'trace-me-42' },
       payload: {},
     });
     expect(response.headers[REQUEST_ID_HEADER]).toBe('trace-me-42');
@@ -334,7 +335,7 @@ describe('SSE streaming', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/chat',
-      headers: { authorization: `Bearer ${token}` },
+      headers: bearer(token),
       payload: { message: 'find me a trail' },
     });
     expect(response.statusCode).toBe(200);

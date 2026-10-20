@@ -7,10 +7,10 @@
 # Front door — pick exactly one profile:
 #   caddy         Caddy on 80/443 for $SITE_ADDRESS (a server with a domain,
 #                 or `localhost` for a laptop check)
+#   tunnel        the named Cloudflare Tunnel ($CLOUDFLARE_TUNNEL_TOKEN): the
+#                 laptop on vaivia.dev today
 #   tunnel-quick  Cloudflare quick tunnel: a random https://*.trycloudflare.com
-#                 address, no account, no open ports — the laptop beta
-#   tunnel        a named Cloudflare Tunnel ($CLOUDFLARE_TUNNEL_TOKEN), for
-#                 when the domain exists
+#                 address, no account (the old laptop beta)
 # Plus `jobs` for one-shot pipeline runs: `... --profile jobs run --rm jobs <cmd>`.
 #
 # Every compose-network address is set in `environment:` below, never left to
@@ -22,6 +22,19 @@ x-logging: &logging
   options:
     max-size: "10m"
     max-file: "5"
+
+# What every long-running app service shares.
+x-service: &service
+  restart: unless-stopped
+  networks: [internal]
+  logging: *logging
+
+# A front door starts once the gateway is healthy.
+x-front-door: &front-door
+  <<: *service
+  depends_on:
+    gateway:
+      condition: service_healthy
 
 services:
   neo4j:
@@ -40,7 +53,7 @@ services:
     build:
       context: ..
       dockerfile: backend/Dockerfile
-    restart: unless-stopped
+    <<: *service
     env_file: ${VAIVIA_ENV_FILE:-/srv/vaivia/.env}
     environment:
       VAIVIA_ENV: production
@@ -59,8 +72,6 @@ services:
     depends_on:
       neo4j:
         condition: service_healthy
-    networks:
-      - internal
     healthcheck:
       # Match the BODY: /healthz answers 200 with "database":"down" when Neo4j
       # is unreachable, and a backend without its pack is down, not degraded.
@@ -76,14 +87,13 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
-    logging: *logging
 
   gateway:
     image: ${IMAGE_REGISTRY:-ghcr.io/ai-safe-earth}/vaivia-gateway:${IMAGE_TAG:-main}
     build:
       context: ..
       dockerfile: gateway/Dockerfile
-    restart: unless-stopped
+    <<: *service
     env_file: ${VAIVIA_ENV_FILE:-/srv/vaivia/.env}
     environment:
       NODE_ENV: production
@@ -93,21 +103,18 @@ services:
     depends_on:
       backend:
         condition: service_healthy
-    networks:
-      - internal
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/healthz"]
       interval: 15s
       timeout: 5s
       retries: 5
-    logging: *logging
 
   # ── Front doors (one profile) ─────────────────────────────────────────────
 
   caddy:
+    <<: *front-door
     image: caddy:2.10-alpine
     profiles: ["caddy"]
-    restart: unless-stopped
     environment:
       # Checked by infra/deploy.sh: compose interpolates every service, even
       # those whose profile is off, so `:?` here would break the other doors.
@@ -119,40 +126,22 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-    depends_on:
-      gateway:
-        condition: service_healthy
-    networks:
-      - internal
-    logging: *logging
 
   tunnel-quick:
+    <<: *front-door
     image: cloudflare/cloudflared:2025.9.1
     profiles: ["tunnel-quick"]
-    restart: unless-stopped
     # The address is random and printed in this service's log; it changes on
     # every restart of this container (infra/laptop-publish.sh reads it).
     command: tunnel --no-autoupdate --url http://gateway:3001
-    depends_on:
-      gateway:
-        condition: service_healthy
-    networks:
-      - internal
-    logging: *logging
 
   tunnel:
+    <<: *front-door
     image: cloudflare/cloudflared:2025.9.1
     profiles: ["tunnel"]
-    restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}  # checked by infra/deploy.sh
-    depends_on:
-      gateway:
-        condition: service_healthy
-    networks:
-      - internal
-    logging: *logging
 
   # ── One-shot jobs ─────────────────────────────────────────────────────────
 

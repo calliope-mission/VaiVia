@@ -6,12 +6,21 @@
 
 import { createServer, type Server } from 'node:http';
 import { type AddressInfo } from 'node:net';
-import { exportJWK, generateKeyPair, SignJWT, type JWTVerifyGetKey, type KeyLike } from 'jose';
-import { createLocalJWKSet } from 'jose';
+import {
+  createLocalJWKSet,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+  type JWTVerifyGetKey,
+  type KeyLike,
+} from 'jose';
 
 import { buildApp } from '../src/app.js';
 import { loadConfig, type Config } from '../src/config.js';
 import type { QuotaStore } from '../src/plugins/quota.js';
+
+/** The Authorization header for a bearer token. */
+export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });
 
 export interface Keys {
   privateKey: KeyLike;

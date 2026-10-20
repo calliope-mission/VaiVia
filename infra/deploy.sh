@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Deploy one image tag: preflight → migrate → pull → up → health.
 #
-#   deploy.sh <sha|tag>          on the server (CI calls it, D3), or by hand
+#   deploy.sh <sha|tag>          on the server, by hand (there is no CI deploy)
 #   deploy.sh <sha> --build      build the images here instead of pulling
 #                                (the laptop beta, before images are on GHCR)
 #   deploy.sh <sha> --check      preflight only: change nothing
 #
 # VAIVIA_HOME (default /srv/vaivia) holds .env, compose.prod.yml,
-# docker-compose.yml, Caddyfile and supabase/migrations — CI copies them there.
+# docker-compose.yml, Caddyfile, the infra *.sh and supabase/migrations.
 # FRONT_DOOR in .env picks the profile: caddy | tunnel | tunnel-quick.
 # COMPOSE_OVERLAY adds one more compose file (infra/compose.laptop.yml).
 # Non-zero on any failure; nothing rolls back on its own: rollback is
@@ -24,9 +24,8 @@ COMPOSE_DIR="${COMPOSE_DIR:-$HOME_DIR}"
 say() { printf '\n== %s\n' "$*"; }
 die() { printf 'deploy: %s\n' "$*" >&2; exit 1; }
 
-value() { # the value of KEY in the env file, quotes and comments stripped
-  grep -E "^$1=" "$ENV_FILE" | tail -n1 | cut -d= -f2- | sed -e 's/[[:space:]]#.*$//' -e 's/^"//' -e 's/"$//' || true
-}
+# shellcheck source=lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 # ── Preflight ────────────────────────────────────────────────────────────────
 say "preflight ($ENV_FILE)"
@@ -80,12 +79,12 @@ compose() {
 # ── Images ───────────────────────────────────────────────────────────────────
 if [ "$BUILD" = "--build" ]; then
   say "build $TAG locally"
-  compose build backend gateway
-  compose --profile jobs build jobs
+  compose --profile jobs build backend gateway jobs
 else
+  # No --ignore-buildable: all three services have a build section, and that
+  # flag would skip them, leaving `up` to build on a box without the source.
   say "pull $TAG"
-  compose pull --ignore-buildable backend gateway
-  compose --profile jobs pull jobs
+  compose --profile jobs pull backend gateway jobs
 fi
 
 # ── Migrate (before the new backend serves) ─────────────────────────────────

@@ -11,8 +11,7 @@ wrong, and every one of them is pinned here by a test.
 Three rules carried over from docs/metadata-rules.md rather than reinvented:
 
   * **Difficulty is the hardest grade covering >= 5% of the length**, never the
-    max. 30 m of scramble must not label a 20 km valley walk as alpine. Same
-    rule as backend/graph/graphhopper.py::_weighted_max, which proved it.
+    max. 30 m of scramble must not label a 20 km valley walk as alpine.
   * **Surface is a distribution kept whole**, plus a dominant value. "62%
     unpaved" is a fact about a route; "unpaved" alone is a claim.
   * **Absent is not zero.** An unknown climb is null, an ungraded route has no
@@ -71,7 +70,7 @@ def published(kind: str) -> bool:
 DISTANCE_CUTS_KM = (3.0, 6.0, 10.0, 15.0)
 
 # The share of length below which a grade is an incident rather than the
-# character of the route. Proven in backend/graph/graphhopper.py.
+# character of the route.
 SIGNIFICANT_SHARE = 0.05
 
 # SAC grades in order. A route's grade is the hardest of these that covers a
@@ -375,8 +374,7 @@ def build_document(
             "reason": None if pieces == 1 else (continuity_reason or "unknown"),
         },
         # Which direction of travel this document describes (start/end
-        # contract §5); its sibling's id from day one, so the :rev documents
-        # land as pure additions.
+        # contract §5), and its sibling's id.
         "direction": direction,
         "reverse_of": sibling_id(route_id),
         # Of a direction pair, the one to suggest: the steep side UP, the
