@@ -20,12 +20,12 @@ import json
 import time
 import uuid
 
+import numpy as np
+import shapely
 from pyproj import Geod
 from shapely import wkb as shapely_wkb
-from shapely.geometry import LineString, Point
 
-from core import connect
-from load.osm import ewkb4326
+from core import connect, finish_run, start_run
 from topology.split import Coord, split_at_junctions, vertex_usage
 
 GEOD = Geod(ellps="WGS84")
@@ -40,6 +40,30 @@ WHERE v.vertex_id = c.node
 """
 
 
+def _ewkb4326(geoms: np.ndarray) -> list[str]:
+    """EWKB hex with SRID 4326, encoded in one call; byte-identical to
+    `load.osm.ewkb4326` on each geometry's WKB."""
+    return shapely.to_wkb(
+        shapely.set_srid(geoms, 4326), hex=True, include_srid=True
+    ).tolist()
+
+
+def ewkb4326_lines(pieces: list[list[Coord]]) -> list[str]:
+    if not pieces:
+        return []
+    lengths = np.fromiter((len(p) for p in pieces), dtype=np.int64, count=len(pieces))
+    coords = np.array([c for p in pieces for c in p], dtype=np.float64)
+    return _ewkb4326(
+        shapely.linestrings(coords, indices=np.repeat(np.arange(len(pieces)), lengths))
+    )
+
+
+def ewkb4326_points(coords: list[Coord]) -> list[str]:
+    if not coords:
+        return []
+    return _ewkb4326(shapely.points(np.array(coords, dtype=np.float64)))
+
+
 def line_length_m(coords: list[Coord]) -> float:
     lons = [c[0] for c in coords]
     lats = [c[1] for c in coords]
@@ -51,10 +75,7 @@ def main() -> None:
     started = time.monotonic()
 
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'topology', %s)",
-            (run_id, json.dumps({"builder": "build_network"})),
-        )
+        start_run(conn, run_id, "topology", {"builder": "build_network"})
         rows = conn.execute("""SELECT way_id, ST_AsBinary(geom), tags, routable_foot,
                       routable_bike, regions
                FROM staging.osm_way
@@ -84,6 +105,7 @@ def main() -> None:
 
         vertex_ids: dict[Coord, int] = {}
         edges: list[dict] = []
+        pieces: list[list[Coord]] = []
         for way in ways:
             for piece_index, piece in enumerate(
                 split_at_junctions(way["coords"], junctions)
@@ -96,7 +118,6 @@ def main() -> None:
                         "piece_index": piece_index,
                         "source": vertex_ids[piece[0]],
                         "target": vertex_ids[piece[-1]],
-                        "geom": ewkb4326(LineString(piece).wkb_hex),
                         "length_m": line_length_m(piece),
                         "tags": json.dumps(way["tags"]),
                         "foot": way["foot"],
@@ -104,6 +125,9 @@ def main() -> None:
                         "regions": way["regions"],
                     }
                 )
+                pieces.append(piece)
+        for e, geom in zip(edges, ewkb4326_lines(pieces)):
+            e["geom"] = geom
         print(f"edges: {len(edges):,}, vertices used: {len(vertex_ids):,}")
 
         # Replace, not merge: see module docstring. source_map.edge_route is in the
@@ -117,8 +141,9 @@ def main() -> None:
         )
         with conn.cursor() as cur:
             with cur.copy("COPY source_map.vertex (geom, run_id) FROM STDIN") as copy:
-                for coord in vertex_ids:  # insertion order == id order
-                    copy.write_row((ewkb4326(Point(coord).wkb_hex), run_id))
+                # insertion order == id order
+                for geom in ewkb4326_points(list(vertex_ids)):
+                    copy.write_row((geom, run_id))
             with cur.copy(
                 "COPY source_map.edge (way_id, piece_index, source, target, geom,"
                 " length_m, tags, routable_foot, routable_bike, regions, run_id)"
@@ -161,10 +186,7 @@ def main() -> None:
             "components": comp[0],
             "largest_component_share": round(comp[1], 4),
         }
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
         print(
             f"components: {comp[0]:,}; largest holds {comp[1]:.1%} of vertices "
             f"(old graph baseline: 171 components / 98.1%)"

@@ -1,7 +1,7 @@
 """Planner invariants: the F2 review rules as pure functions. Detect-only.
 
 These replace the QGIS review for a route a user sees seconds after asking
-(docs/route-design.md, decision 1; docs/plan.md Phase 10 F2). Each detector
+(docs/route-design.md, decision 1; docs/plans/planner-themes.md F2). Each detector
 returns findings; the caller decides what a finding means, because every
 tolerance here is still unmeasured — the rule ships detect-only until the
 distribution is read, like every other tolerance in this project.
@@ -37,11 +37,11 @@ def mini_loops(edges: list[WalkedEdge], within_m: float) -> list[Finding]:
     # vertex -> (steps completed when last standing there, distance there)
     last_seen: dict[int, tuple[int, float]] = {}
     for i, edge in enumerate(edges):
-        start_v = edge.source if edge.forward else edge.target
+        start_v = edge.start_vertex
         if start_v is not None:
             last_seen.setdefault(start_v, (i, travelled))
         travelled += edge.length_m
-        end_v = edge.target if edge.forward else edge.source
+        end_v = edge.end_vertex
         if end_v is None:
             continue
         seen = last_seen.get(end_v)

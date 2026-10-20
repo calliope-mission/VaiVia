@@ -22,18 +22,14 @@ export const GATEWAY_SECRET_HEADER = 'x-gateway-secret';
 /** Proxied to the backend. Everything else 404s at the gateway. */
 const PROXIED_PREFIXES = ['/trails', '/routes', '/chat', '/feedback'] as const;
 
-/** Endpoints that spend LLM budget and therefore need a quota pre-check. */
-const QUOTA_PREFIXES = ['/chat'] as const;
+/** The one prefix that spends LLM budget and therefore needs a quota pre-check. */
+const QUOTA_PREFIX = '/chat';
 
 export interface BuildOptions {
   config: Config;
   quotaStore?: QuotaStore | null;
   /** Test seam: verify JWTs with a local key instead of remote JWKS. */
   keyResolver?: AuthOptions['keyResolver'];
-}
-
-function needsQuotaCheck(url: string): boolean {
-  return QUOTA_PREFIXES.some((prefix) => url.startsWith(prefix));
 }
 
 export async function buildApp(options: BuildOptions): Promise<FastifyInstance> {
@@ -107,6 +103,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
   app.get('/healthz', async () => ({ status: 'ok', service: 'gateway' }));
 
   for (const prefix of PROXIED_PREFIXES) {
+    const checkQuota = prefix === QUOTA_PREFIX;
     await app.register(proxy, {
       upstream: config.backendUrl,
       prefix,
@@ -118,9 +115,7 @@ export async function buildApp(options: BuildOptions): Promise<FastifyInstance> 
       preHandler: async (request, reply) => {
         await app.authenticate(request, reply);
         if (reply.sent) return;
-        if (needsQuotaCheck(request.url)) {
-          await app.enforceQuota(request, reply);
-        }
+        if (checkQuota) await app.enforceQuota(request, reply);
       },
       replyOptions: {
         rewriteRequestHeaders: (request, headers) => ({

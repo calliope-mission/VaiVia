@@ -473,15 +473,6 @@ body {
   padding: 0 var(--vv-s7) var(--vv-s5);
 }
 
-.route-link {
-  display: inline-block;
-  margin: 0 var(--vv-s7) var(--vv-s5);
-  padding-bottom: 2px;
-  color: var(--vv-text);
-  text-decoration: none;
-  border-bottom: 1px solid var(--vv-lime);
-}
-
 /* ── Expanded card + the fold ─────────────────────────────────────────────
    Same grammar as the sources expander: a full-width label row with a lime
    sign, hairline-separated, square. The expanded body sits on --vv-panel so
@@ -883,10 +874,7 @@ body {
   flex: none;
   display: flex;
   background: var(--vv-panel);
-  /* The map layer stops above the composer by this height — it is a
-     measurement, so pin it rather than leaving it to the Ask button's
-     padding. */
-  min-height: var(--vv-composer-h, 52px);
+  min-height: 52px;
   border-top: 1px solid var(--vv-line);
 }
 

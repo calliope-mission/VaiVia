@@ -34,9 +34,9 @@ import json
 import uuid
 from pathlib import Path
 
-from vaivia_routes.ids import DIRECTED_SHAPES, forward_is_stored, route_id
+from vaivia_routes.ids import direction_of, route_id
 
-from core import connect
+from core import REPO_ROOT, connect, finish_run, start_run
 from export.document import Span, build_document, published
 from export.orientation import (
     Edge,
@@ -50,8 +50,6 @@ from export.orientation import (
 )
 from export.shape import classify_osm_shape
 from export.terminals import endpoints_of, terminal_for_point
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Places within this distance of the merged line are "passed". See the module
 # docstring: a bound, not a filter, and offset_m travels so a reader can be
@@ -387,9 +385,7 @@ def emit(
     # This document describes the STORED orientation — whichever way the
     # mapper drew it. Its direction label says which of the pair that is,
     # from geometry alone.
-    direction = None
-    if shape in DIRECTED_SHAPES:
-        direction = "fwd" if forward_is_stored(coordinate_pieces[0]) else "rev"
+    direction = direction_of(coordinate_pieces[0], shape)
 
     def one_document(
         doc_direction: str | None,
@@ -409,7 +405,7 @@ def emit(
         ]
         return build_document(
             route_id=route_id(coordinate_pieces, shape, doc_direction or "fwd"),
-            kind="osm_route",
+            kind=KIND,
             shape=shape,
             direction=doc_direction,
             recommended=recommended,
@@ -555,18 +551,15 @@ def main() -> None:
 
     run_id = f"export-{uuid.uuid4().hex[:8]}"
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'export', %s)",
-            (
-                run_id,
-                json.dumps(
-                    {
-                        "builder": "export.route_documents",
-                        "places_radius_m": PLACES_M,
-                        "publish": args.publish,
-                    }
-                ),
-            ),
+        start_run(
+            conn,
+            run_id,
+            "export",
+            {
+                "builder": "export.route_documents",
+                "places_radius_m": PLACES_M,
+                "publish": args.publish,
+            },
         )
 
         # The withdrawal is a run like any other: it is recorded in the ledger,
@@ -574,11 +567,7 @@ def main() -> None:
         # can date is a deletion nobody can explain.
         if not args.publish and not published(KIND):
             manifest.write_text(json.dumps([], indent=1), encoding="utf-8")
-            conn.execute(
-                "UPDATE provenance.build_run SET finished_at = now(), counts = %s "
-                "WHERE run_id = %s",
-                (json.dumps({"published": 0, "withdrawn": withdrawn}), run_id),
-            )
+            finish_run(conn, run_id, {"published": 0, "withdrawn": withdrawn})
             print(
                 f"withdrew {withdrawn:,} mapped documents from {out}. "
                 f"{KIND!r} is not a published kind "
@@ -686,10 +675,7 @@ def main() -> None:
             "held_below_floor": held,
             "with_warnings": warned,
         }
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
 
     size = sum(p.stat().st_size for p in out.glob("*.json"))
     print(f"wrote {len(owned):,} documents to {out} ({size / 1e6:.1f} MB)")

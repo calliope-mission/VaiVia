@@ -7,7 +7,12 @@
  * what rate limits, quotas, and the backend's ownership checks key on.
  */
 
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type {
+  FastifyInstance,
+  FastifyPluginAsync,
+  FastifyReply,
+  FastifyRequest,
+} from 'fastify';
 import fp from 'fastify-plugin';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 
@@ -59,23 +64,40 @@ export const DEV_USER: AuthUser = {
 };
 
 const authPlugin: FastifyPluginAsync<AuthOptions> = async (app, options) => {
-  if (options.devNoAuth) {
-    // Loud on every boot: the one thing worse than running without auth is not
-    // noticing that you are.
-    app.log.warn(
-      'AUTH DISABLED (GATEWAY_DEV_NO_AUTH) — every request runs as ' +
-        `${DEV_USER.id}. Local development only.`,
-    );
-    app.decorate('identify', async (request: FastifyRequest) => {
-      request.user = DEV_USER;
-    });
-    // Same shape as the real one, but nothing can fail it, so no reply here.
-    app.decorate('authenticate', async (request: FastifyRequest) => {
-      request.user = DEV_USER;
-    });
-    return;
-  }
+  // Identification runs early (before rate limiting) so limits can key on the
+  // verified user id. It never rejects: enforcement is `authenticate`'s job,
+  // which keeps unauthenticated traffic inside the IP-keyed rate limit instead
+  // of bypassing it with an early 401.
+  app.decorate(
+    'identify',
+    options.devNoAuth ? devIdentify(app) : verifyingIdentify(options),
+  );
 
+  // The onRequest hook (app.ts) has already identified every GET and POST, the
+  // only methods the proxy accepts, so this only enforces.
+  app.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!request.user) {
+      await reply
+        .code(401)
+        .send({ error: 'unauthorized', message: 'a valid bearer token is required' });
+    }
+  });
+};
+
+/** DEV ONLY: every request runs as DEV_USER, so `authenticate` always passes. */
+function devIdentify(app: FastifyInstance): (request: FastifyRequest) => Promise<void> {
+  // Loud on every boot: the one thing worse than running without auth is not
+  // noticing that you are.
+  app.log.warn(
+    'AUTH DISABLED (GATEWAY_DEV_NO_AUTH) — every request runs as ' +
+      `${DEV_USER.id}. Local development only.`,
+  );
+  return async (request) => {
+    request.user = DEV_USER;
+  };
+}
+
+function verifyingIdentify(options: AuthOptions): (request: FastifyRequest) => Promise<void> {
   if (!options.keyResolver && !options.jwksUrl) {
     // config.ts only *requires* this in production, so outside production the
     // empty string used to reach `new URL` and kill boot with a bare
@@ -96,11 +118,7 @@ const authPlugin: FastifyPluginAsync<AuthOptions> = async (app, options) => {
     ...(options.audience ? { audience: options.audience } : {}),
   };
 
-  // Identification runs early (before rate limiting) so limits can key on the
-  // verified user id. It never rejects: enforcement is `authenticate`'s job,
-  // which keeps unauthenticated traffic inside the IP-keyed rate limit instead
-  // of bypassing it with an early 401.
-  app.decorate('identify', async (request: FastifyRequest) => {
+  return async (request) => {
     const token = bearerToken(request.headers.authorization);
     if (!token) return;
 
@@ -115,18 +133,7 @@ const authPlugin: FastifyPluginAsync<AuthOptions> = async (app, options) => {
     } catch (error) {
       request.log.warn({ err: (error as Error).message }, 'jwt verification failed');
     }
-  });
-
-  app.decorate('authenticate', async (request: FastifyRequest, reply: FastifyReply) => {
-    if (!request.user) {
-      await request.server.identify(request);
-    }
-    if (!request.user) {
-      await reply
-        .code(401)
-        .send({ error: 'unauthorized', message: 'a valid bearer token is required' });
-    }
-  });
-};
+  };
+}
 
 export default fp(authPlugin, { name: 'auth' });

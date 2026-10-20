@@ -16,8 +16,6 @@ from pydantic import BaseModel, Field
 
 from api.models import Activity, PoiKind, PoiType, Season
 
-DIFFICULTY_LEVELS = {"Easy": 1, "Intermediate": 2, "Difficult": 3, "Pro": 4}
-
 
 class TrailSearchIntent(BaseModel):
     """Find trails matching constraints. Maps to the search_trails template."""
@@ -95,10 +93,6 @@ class OutingIntent(BaseModel):
     @property
     def waypoint_kinds(self) -> list[str]:
         return [w.kind for w in self.waypoints if w.kind]
-
-    @property
-    def waypoint_roles(self) -> list[str]:
-        return [w.role for w in self.waypoints]
 
     @property
     def waypoint_names(self) -> list[str]:
@@ -205,7 +199,3 @@ def to_strict_schema(model: type[BaseModel]) -> dict[str, Any]:
 
     tighten(schema)
     return schema
-
-
-def difficulty_from_label(label: str) -> int | None:
-    return DIFFICULTY_LEVELS.get(label.strip().title())

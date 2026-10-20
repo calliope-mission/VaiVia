@@ -5,6 +5,7 @@ dictates, so we can assert what happens for plans a real model might be
 tricked into producing.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
@@ -31,13 +32,13 @@ class StubLLM:
             usage=Usage(input_tokens=30, output_tokens=10),
         )
 
-    async def stream_answer(self, message, results_json, history) -> AsyncIterator[str]:
+    async def stream_answer(
+        self, message, results_json, history, usage
+    ) -> AsyncIterator[str]:
         self.answer_calls.append((message, results_json))
         for word in self.answer.split(" "):
             yield word + " "
-
-    def last_answer_usage(self) -> Usage:
-        return Usage(input_tokens=120, output_tokens=40)
+        usage.input_tokens, usage.output_tokens = 120, 40
 
 
 async def collect(orchestrator, **kwargs) -> list:
@@ -137,6 +138,18 @@ async def test_semantic_theme_composes_with_filters(db, embedder):
     assert params["max_difficulty_level"] == 2
     assert params["embedding"][0] == 1.0
     assert results_of(events)["trails"][0]["id"] == TRAIL_ROW["id"]
+
+
+async def test_the_theme_embedding_is_billed_to_the_user(db, embedder):
+    db.when("count_embedded_trails", [{"trails": 3, "embedded": 3}])
+    db.when("semantic_search_trails_filtered", [TRAIL_ROW])
+    orchestrator, _, store = build(
+        db, {"kind": "semantic_theme", "text": "shady forest"}, embedder=embedder
+    )
+    await collect(orchestrator, user_id="u1", message="shady forest")
+    # The stub plan bills 30 + 10, the answer 120 + 40; FakeEmbedder one
+    # token per word.
+    assert await store.tokens_used_today("u1") == (30 + 10) + (120 + 40) + 2
 
 
 async def test_a_theme_ships_only_the_matches_near_the_best_one(db, embedder):
@@ -329,7 +342,7 @@ async def test_usage_is_recorded_for_the_user(db):
     await collect(orchestrator, user_id="u1", message="find trails")
     # 30+10 plan only: an activity-only ask composes to the guided clarify,
     # which runs no answer model — and a turn that spends nothing must bill
-    # nothing (last_answer_usage is shared client state, stale on clarify).
+    # nothing: the turn's own usage record is never filled on a clarify.
     assert await store.tokens_used_today("u1") == 40
 
 
@@ -412,11 +425,9 @@ class ScriptedLLM:
             usage=Usage(input_tokens=30, output_tokens=10),
         )
 
-    async def stream_answer(self, message, results_json, history):
+    async def stream_answer(self, message, results_json, history, usage):
         yield "ok "
-
-    def last_answer_usage(self) -> Usage:
-        return Usage(input_tokens=10, output_tokens=5)
+        usage.input_tokens, usage.output_tokens = 10, 5
 
 
 def last_params(db, name: str) -> dict:
@@ -590,3 +601,33 @@ async def test_a_bare_reset_clears_the_memory_for_the_next_turn(db):
     # shown no plan and the refine had nothing to merge onto.
     assert llm.standing_seen[2] is None
     assert last_params(db, "search_trails")["max_distance_m"] == 9000
+
+
+class InterleavingLLM(StubLLM):
+    """Two answers streaming at once through ONE client, as in production:
+    each yields control mid-stream and reports a usage of its own size."""
+
+    async def stream_answer(self, message, results_json, history, usage):
+        for word in ("one ", "two "):
+            await asyncio.sleep(0)
+            yield word
+        usage.input_tokens, usage.output_tokens = len(message) * 100, 1
+
+
+async def test_concurrent_answers_bill_their_own_usage(db):
+    # The client is shared across every chat. When it kept the last answer's
+    # usage on itself, the second stream to finish overwrote the first's
+    # before the ledger read it, and the caps charged the wrong user.
+    db.when("search_trails", [TRAIL_ROW])
+    store = InMemoryStore()
+    llm = InterleavingLLM([{"kind": "trail_search", "max_difficulty_level": 1}], "x")
+    orchestrator = ChatOrchestrator(db=db, llm=llm, store=store)
+
+    await asyncio.gather(
+        collect(orchestrator, user_id="short", message="ab"),
+        collect(orchestrator, user_id="long", message="abcdefgh"),
+    )
+
+    # plan 30+10 each, answer len(message)*100 + 1
+    assert await store.tokens_used_today("short") == 40 + 200 + 1
+    assert await store.tokens_used_today("long") == 40 + 800 + 1

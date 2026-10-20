@@ -10,7 +10,7 @@ Moved from `product-status.md` (last updated 2026-08-17) on 2026-10-08.
 
 ## What VaiVia is
 
-A voice- and text-driven route planner for hikers, trail runners and mountain
+A chat route planner (voice is an idea, not built) for hikers, trail runners and mountain
 bikers: you describe the outing in plain language and it draws the route. An
 end-user product; the graph and the API are internal infrastructure, not the
 thing being sold.
@@ -30,10 +30,9 @@ answer, and natural language is the only interface that makes them askable.
 
 - Which user first: MTB, hiking, or multi-activity from day one? Drives brand
   tone and icon priorities.
-- Trademark, app-store and domain checks for "VaiVia", including the call on
-  the Italian "vai via" = "go away" double meaning in the launch market.
+- Trademark and app-store checks for "VaiVia" (vaivia.dev is registered and
+  live), including the call on the Italian "vai via" = "go away" double meaning
+  in the launch market.
 - Launch area: Lecco/Como as a beachhead, or Alps-wide? Data coverage likely
   decides it.
 - What is honestly claimable today versus roadmap.
-- OSM ODbL attribution for a consumer app is largely answered by
-  `docs/licensing.md`; Trailforks is settled (unavailable).

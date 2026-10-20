@@ -8,7 +8,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from api.deps import DbDep, EmbedderDep
+from api.deps import DbDep, EmbedderDep, StoreDep, UserDep
 from api.models import (
     GeoJsonGeometry,
     ScoredTrail,
@@ -20,6 +20,10 @@ from api.models import (
     TrailSearchResponse,
     TrailSummary,
 )
+from chat.orchestrator import QuotaExceeded, check_quota
+from core.config import get_settings
+from core.usage import Usage
+from graph.trails import embedded_trail_count, search_params
 
 logger = logging.getLogger(__name__)
 
@@ -30,20 +34,7 @@ router = APIRouter(prefix="/trails", tags=["trails"])
 async def search_trails(request: TrailSearchRequest, db: DbDep) -> TrailSearchResponse:
     """Structured trail search. Phase 4's TrailSearchIntent maps 1:1 onto this."""
     rows = await db.run_named(
-        "search_trails",
-        activity=request.activity,
-        min_difficulty_level=request.min_difficulty_level,
-        max_difficulty_level=request.max_difficulty_level,
-        min_distance_m=request.min_distance_m,
-        max_distance_m=request.max_distance_m,
-        min_elevation_gain_m=request.min_elevation_gain_m,
-        max_elevation_gain_m=request.max_elevation_gain_m,
-        poi_types=list(request.poi_types),
-        surface_exclusions=list(request.surface_exclusions),
-        season=request.season,
-        exclude_hazards=list(request.exclude_hazards),
-        region=request.region,
-        limit=request.limit,
+        "search_trails", limit=request.limit, **search_params(request)
     )
     trails = [TrailSummary.model_validate(row) for row in rows]
     logger.info("trail search", extra={"results": len(trails)})
@@ -52,17 +43,31 @@ async def search_trails(request: TrailSearchRequest, db: DbDep) -> TrailSearchRe
 
 @router.post("/semantic-search", response_model=SemanticSearchResponse)
 async def semantic_search(
-    request: SemanticSearchRequest, db: DbDep, embedder: EmbedderDep
+    request: SemanticSearchRequest,
+    db: DbDep,
+    embedder: EmbedderDep,
+    store: StoreDep,
+    user_id: UserDep,
 ) -> SemanticSearchResponse:
     """Free-text similarity search over trail descriptions.
 
     The user's text is embedded here and passed to the vector index as a
     parameter — it never becomes Cypher. While the index is unpopulated the
     endpoint refuses with 503 rather than returning an empty list, so "not set
-    up yet" can never be mistaken for "no matching trails" (CLAUDE.md).
+    up yet" can never be mistaken for "no matching trails" (docs/decisions.md).
+
+    Embedding the query is an OpenAI call, so the user's daily cap is checked
+    first, exactly as /chat checks it (429 once spent), and its tokens are
+    written to the user's ledger after.
     """
-    status = await db.run_named("count_embedded_trails")
-    embedded = status[0]["embedded"] if status else 0
+    try:
+        await check_quota(store, user_id)
+    except QuotaExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail="Daily usage limit reached. It resets at midnight UTC.",
+        ) from exc
+    embedded = await embedded_trail_count(db)
     if not embedded:
         raise HTTPException(
             status_code=503,
@@ -72,7 +77,11 @@ async def semantic_search(
             ),
         )
 
-    [embedding] = await embedder.embed_texts([request.query])
+    usage = Usage()
+    [embedding] = await embedder.embed_texts([request.query], usage)
+    await store.record_usage(
+        user_id, None, get_settings().embedding_model, usage.input_tokens, 0
+    )
     rows = await db.run_named(
         "semantic_search_trails", limit=request.limit, embedding=embedding
     )

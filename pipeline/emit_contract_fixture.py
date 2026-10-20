@@ -16,16 +16,11 @@ Run from pipeline/ after any schema or emitter change:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
+from core import REPO_ROOT
 from export.document import Span, build_document
 
-OUT = (
-    Path(__file__).resolve().parents[1]
-    / "backend"
-    / "fixtures"
-    / "route_document_contract.json"
-)
+OUT = REPO_ROOT / "backend" / "fixtures" / "route_document_contract.json"
 
 #: The canonical inputs. Every block the schema requires is exercised,
 #: including the ones the API reads structurally (geometry, measures,

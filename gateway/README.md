@@ -31,7 +31,7 @@ npm run lint
    unreachable: a database blip should degrade cost control, not the product.
 6. **Proxy** — forwards to the backend with `X-Gateway-Secret` (proves the hop),
    `X-Request-ID`, and the verified `x-user-id`. The caller's bearer token is
-   never needed downstream. Only `/trails`, `/routes`, and `/chat` are proxied;
+   never needed downstream. Only `/trails`, `/routes`, `/chat` and `/feedback` are proxied;
    anything else 404s here.
 
 ## Environment

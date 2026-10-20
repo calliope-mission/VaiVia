@@ -6,13 +6,6 @@ interface Props {
   /** The graph id of the trail or route — the one identifier the payload
    *  always carries, and what support would ask for. */
   id: string;
-  /** OSM way ids behind the geometry. The chat payload does not carry them
-   *  today; the row renders the moment it does, rather than shipping the
-   *  illustrative ids from the brand mockups. */
-  osmWayIds?: Array<number | string>;
-  /** Distance of the proximity match that linked the two sources, in metres.
-   *  Same story: rendered when the API exposes it. */
-  matchDistanceM?: number | null;
   /** The route DOCUMENT's own attribution line — every source with its
    *  licence, joined by the API from provenance.sources. Rendered the moment
    *  the detail arrives; the ODbL constant is only the pre-detail floor. */
@@ -26,7 +19,7 @@ interface Props {
  * product's central data decision, so it is stated on every route, collapsed
  * by default and one click from the answer.
  */
-export function Sources({ id, osmWayIds, matchDistanceM, attribution }: Props) {
+export function Sources({ id, attribution }: Props) {
   const [open, setOpen] = useState(false);
   // Pre-detail, one source is the honest floor (OpenStreetMap); once the
   // document's attribution arrives it is the truth — Copernicus joined it
@@ -58,9 +51,7 @@ export function Sources({ id, osmWayIds, matchDistanceM, attribution }: Props) {
           <div className="source-row vv-data">
             <span className="vv-data-key">geometry</span>
             <span className="value">
-              {osmWayIds && osmWayIds.length > 0
-                ? `OSM ways ${osmWayIds.join(' ')}`
-                : (attribution ?? 'OpenStreetMap, ODbL')}
+              {attribution ?? 'OpenStreetMap, ODbL'}
             </span>
           </div>
 
@@ -72,7 +63,6 @@ export function Sources({ id, osmWayIds, matchDistanceM, attribution }: Props) {
           <div className="source-row vv-data">
             <span className="vv-data-key">link</span>
             <span className="value">
-              {matchDistanceM != null ? `matched at ${Math.round(matchDistanceM)} m · ` : ''}
               matched by proximity, <span className="never-merged">never merged</span>
             </span>
           </div>

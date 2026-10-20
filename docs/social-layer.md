@@ -4,26 +4,14 @@ Designed 2026-08-20. **Nothing is built.** This is the shape the store takes whe
 feature is wanted, written now because one of its requirements lands on route generation
 *before* the feature exists, and finding that out afterwards would be expensive.
 
-## The requirement it imposes today
+## The requirement it imposed, now met
 
-**A route id must be stable across rebuilds.** A comment keys to `route.id`. If the
-network is rebuilt and route ids change, every comment, photo and like
-orphans silently — the rows still exist, they just point at nothing, and nobody notices
-until a user asks where their photo went.
-
-This is not a Mongo concern. It is a constraint on the id mint (`vaivia_routes/ids.py`),
-and it is the reason this document exists now rather than later:
-
-- `osm-relation-<id>` is already stable — it is OSM's identity, not ours.
-- A **generated** route must derive its id from something that survives a rebuild: its
-  anchor vertex plus its shape, hashed, rather than a sequence number or a `run_id`.
-  Vertex ids do **not** survive a rebuild (`build_network` truncates and reassigns), so
-  the id must come from geometry — a rounded start coordinate and a geometry hash.
-- When a regenerated route genuinely differs, that is a **new** route with a new id, and
-  the old one is superseded rather than mutated. Comments stay attached to what they were
-  written about.
-
-Tracked as a next step against route generation, not against this document.
+**A route id must be stable across rebuilds.** A comment, photo or like keys to
+`route.id`; if ids changed on a rebuild, every one would orphan silently. They do not:
+ids are minted from geometry only (`shared/routes/vaivia_routes/ids.py`,
+`vv2-<hex>[-fwd|-rev]`), never from a sequence, a `run_id` or a vertex id. A route that
+really changes gets a new id, and comments stay attached to what they were written
+about.
 
 ## What goes where
 
@@ -38,7 +26,7 @@ Tracked as a next step against route generation, not against this document.
 **User content is never merged into the route document.** The document is a build artefact
 that must come out byte-identical from two runs of the same input — that property is how a
 diff means something. Mixing in a like count would destroy it, and would also mean
-rebuilding the catalogue every time somebody taps a heart. They compose in the API
+rebuilding the documents every time somebody taps a heart. They compose in the API
 response, not in the store.
 
 ## Collections
@@ -53,7 +41,7 @@ different validation, different indexes, different moderation rules.
 ```json
 {
   "_id": "ObjectId",
-  "route_id": "osm-relation-74613",
+  "route_id": "vv2-3f9c…-fwd",
   "user_id": "supabase-uuid",
   "storage_key": "photos/2026/08/ab12…jpg",
   "variants": { "thumb": "…", "full": "…" },
@@ -79,7 +67,7 @@ different validation, different indexes, different moderation rules.
 ```json
 {
   "_id": "ObjectId",
-  "route_id": "osm-relation-74613",
+  "route_id": "vv2-3f9c…-fwd",
   "user_id": "supabase-uuid",
   "parent_id": null,
   "body": "The last 200 m are loose scree after rain.",
@@ -97,7 +85,7 @@ a flat thread with one reply level covers what a trail comment is for.
 ```json
 {
   "_id": "ObjectId",
-  "route_id": "osm-relation-74613",
+  "route_id": "vv2-3f9c…-fwd",
   "user_id": "supabase-uuid",
   "kind": "like",
   "created_at": "…"

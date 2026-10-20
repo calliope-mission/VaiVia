@@ -19,7 +19,10 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-Coord = tuple[float, float]
+from vaivia_routes.ids import Coord
+
+#: Local equirectangular scale; network.nearest_vertex uses the same metric.
+METRES_PER_DEG_LAT = 111_320.0
 
 # Crow-flies ring radius as a share of target length. T/3 is the equilateral
 # arithmetic; paths wander. 1/3.6 was the first guess and the first catalogue
@@ -50,15 +53,14 @@ def ring_points(
     lon0, lat0 = start
     radius_m = target_m * RING_SHARE
     rotation = seed * SEED_STEP_DEG
-    metres_per_deg_lat = 111_320.0
-    metres_per_deg_lon = metres_per_deg_lat * math.cos(math.radians(lat0))
+    metres_per_deg_lon = METRES_PER_DEG_LAT * math.cos(math.radians(lat0))
     out = []
     for bearing in bearings:
         theta = math.radians(bearing + rotation)
         out.append(
             ViaTarget(
                 lon=lon0 + radius_m * math.sin(theta) / metres_per_deg_lon,
-                lat=lat0 + radius_m * math.cos(theta) / metres_per_deg_lat,
+                lat=lat0 + radius_m * math.cos(theta) / METRES_PER_DEG_LAT,
             )
         )
     return out

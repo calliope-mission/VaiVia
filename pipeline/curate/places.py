@@ -25,10 +25,10 @@ Run from pipeline/ (network built, staging loaded):
 from __future__ import annotations
 
 import argparse
-import json
 import uuid
 
-from core import connect
+from core import connect, finish_run, start_run
+from curate import NETWORK_RUNS, check_current
 from curate.anchors import (
     EXIT_ONTO_TRAIL,
     poi_verdict,
@@ -135,8 +135,6 @@ ORDER BY vertex_id,
          highway
 """
 
-NETWORK_RUNS = "SELECT DISTINCT run_id FROM source_map.edge"
-
 SUMMARY = """
 SELECT source,
        count(*)                                                   AS places,
@@ -162,34 +160,13 @@ def verdict_for(source: str, kind: str, n_trips: int | None):
 
 def check(conn) -> int:
     """Report whether the stored places still describe the network."""
-    (places,) = conn.execute("SELECT count(*) FROM source_map.place").fetchone()
-    if places == 0:
-        print("source_map.place is empty - run `python -m curate.places`")
-        return 1
-
-    built_against: set[str] = set()
-    for (run_id,) in conn.execute("SELECT DISTINCT run_id FROM source_map.place"):
-        row = conn.execute(
-            "SELECT parameters -> 'network_run_id' FROM provenance.build_run WHERE run_id = %s",
-            (run_id,),
-        ).fetchone()
-        if row and row[0]:
-            built_against.update(row[0])
-
-    network = {r for (r,) in conn.execute(NETWORK_RUNS)}
-    unseen = network - built_against
-    if unseen:
-        print(
-            f"STALE: {places:,} places were snapped against {sorted(built_against)}, "
-            f"but source_map.edge now holds edges from {sorted(unseen)}.\n"
-            "Re-run `python -m curate.places`."
-        )
-        return 2
-
-    print(
-        f"current: {places:,} places snapped to network run(s) {sorted(built_against)}"
+    return check_current(
+        conn,
+        "source_map.place",
+        "curate.places",
+        "places were snapped against",
+        "places snapped to",
     )
-    return 0
 
 
 def main() -> None:
@@ -274,18 +251,15 @@ def main() -> None:
             return
 
         run_id = f"curate-{uuid.uuid4().hex[:8]}"
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'curate', %s)",
-            (
-                run_id,
-                json.dumps(
-                    {
-                        "builder": "curate.places",
-                        "threshold_m": None,  # deliberate: see sql/0010
-                        "network_run_id": network,
-                    }
-                ),
-            ),
+        start_run(
+            conn,
+            run_id,
+            "curate",
+            {
+                "builder": "curate.places",
+                "threshold_m": None,  # deliberate: see sql/0010
+                "network_run_id": network,
+            },
         )
 
         # Replace, not merge: see the module docstring.
@@ -319,10 +293,7 @@ def main() -> None:
                 "SELECT count(DISTINCT vertex_id) FROM source_map.place WHERE is_start"
             ).fetchone()[0],
         }
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
         print(
             f"\n{counts['starts']:,} starts on {counts['start_vertices']:,} distinct "
             "vertices — several car parks often share one lane end"

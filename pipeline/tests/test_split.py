@@ -56,3 +56,21 @@ def test_closed_ring_stays_one_piece_until_a_junction_cuts_it() -> None:
     usage = vertex_usage([ring])
     junctions = {c for c, n in usage.items() if n >= 2}
     assert split_at_junctions(ring, junctions) == [[A, B, E, A]]
+
+
+def test_batch_geometry_is_byte_identical_to_one_at_a_time():
+    # build_network encodes every piece and vertex in one shapely call; the
+    # store must receive exactly what the per-geometry ewkb4326 produced.
+    from shapely.geometry import LineString, Point
+
+    from load.osm import ewkb4326
+    from topology.build_network import ewkb4326_lines, ewkb4326_points
+
+    pieces = [
+        [(9.31, 45.81), (9.32, 45.82), (9.33, 45.80)],
+        [(9.40, 45.90), (9.41, 45.91)],
+    ]
+    assert ewkb4326_lines(pieces) == [ewkb4326(LineString(p).wkb_hex) for p in pieces]
+    vertices = [(9.31, 45.81), (9.41, 45.91)]
+    assert ewkb4326_points(vertices) == [ewkb4326(Point(c).wkb_hex) for c in vertices]
+    assert ewkb4326_lines([]) == [] and ewkb4326_points([]) == []

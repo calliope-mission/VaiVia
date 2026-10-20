@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Lint and format on the areas this commit touches (infra/check.sh --quick).
+# Skip once with: git commit --no-verify
+list="$(mktemp)"
+git diff --cached --name-only --diff-filter=ACMR > "$list"
+bash "$(git rev-parse --show-toplevel)/infra/check.sh" --quick --files-from="$list"
+status=$?
+rm -f "$list"
+exit $status

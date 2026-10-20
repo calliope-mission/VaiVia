@@ -3,8 +3,8 @@
 The R4 pipeline (docs/route-design.md, "Ask time"): compiled constraints →
 candidate starts → draw per start → facts → reject by STATED limits,
 counting each rejection → one rung of relaxation → keep_distinct → 3.
-Documents are built in-process from the same rules the catalogue used and
-ids are minted last; nothing is written anywhere until favourite/share.
+Documents are built in-process by vaivia_routes.document and ids are
+minted last; nothing is written anywhere until favourite/share.
 
 Everything here is synchronous CPU over in-memory arrays (call it via
 asyncio.to_thread); name resolution — the only I/O an ask needs — happens
@@ -25,13 +25,19 @@ from vaivia_routes.assemble import (
     assert_connected,
     score,
 )
-from vaivia_routes.destinations import Destination, crow_band, rank, route_name
+from vaivia_routes.destinations import (
+    INTEREST,
+    Destination,
+    crow_band,
+    rank,
+    route_name,
+)
 from vaivia_routes.document import SAC_ORDER, Span, build_document, dominant, shares
-from vaivia_routes.draw import draw_loop, draw_out_and_back, draw_strict_out_and_back
-from vaivia_routes.ids import DIRECTED_SHAPES, forward_is_stored, route_id
-from vaivia_routes.loops import keep_distinct
+from vaivia_routes.draw import draw_loop, draw_to
+from vaivia_routes.ids import direction_of, route_id
+from vaivia_routes.loops import METRES_PER_DEG_LAT, keep_distinct
 from vaivia_routes.network import Network
-from vaivia_routes.pack import Pack
+from vaivia_routes.pack import ACTIVITY_COSTS, CODE_TABLES, Pack
 
 from chat.compile import Constraints
 from chat.intents import ClarifyIntent
@@ -51,8 +57,7 @@ DEFAULT_TARGET_M = {"foot": 10000.0, "mtb": 18000.0}
 #: are never relaxed — they are promises, not preferences.
 RELAX_BAND = 1.5
 
-#: Destination kinds when the ask names none (vaivia_routes.destinations'
-#: INTEREST set does the ranking; this only bounds the pool).
+#: How far from the drawn line a place may sit and still count as passed.
 PLACES_M = 100.0
 
 #: How far (crow flies) a NAMED destination may sit from a start and still be
@@ -61,8 +66,6 @@ MAX_NAMED_CROW_M = 20_000.0
 
 #: The waypoint roles that make a place the END of the outing.
 END_ROLES = ("end", "bathe", "eat")
-
-METRES_PER_DEG_LAT = 111_320.0
 
 SOURCES = [
     {
@@ -82,6 +85,11 @@ class PlannerResult:
     assumptions: list[str] = field(default_factory=list)
     relaxed: str | None = None
     clarify: ClarifyIntent | None = None
+
+
+def _place_id(pack: Pack, sources: list, i: int) -> str:
+    """A place's stable id: its source and that source's own id."""
+    return f"{sources[i]}:{pack['place_source_id'][i]}"
 
 
 def _metric(lat: float) -> tuple[float, float]:
@@ -146,7 +154,7 @@ def plan_outing(
     wanted_kinds: set[str] = set()
     if shape != "loop":
         for w in constraints.waypoints:
-            if w.role in ("end", "bathe", "eat"):
+            if w.role in END_ROLES:
                 wanted_kinds.update(w.kinds)
 
     toward: tuple[float, float] | None = None
@@ -194,16 +202,9 @@ def plan_outing(
                 else _destinations(state.pack, net, constraints, lon, lat, target_m)
             )
             if not pool and not named_ends:
-                out.counts["no destination of the wanted kind in reach"] = (
-                    out.counts.get("no destination of the wanted kind in reach", 0) + 1
-                )
+                _count(out.counts, "no destination of the wanted kind in reach")
             for destination in pool:
-                draw = (
-                    draw_strict_out_and_back
-                    if shape == "out_and_back"
-                    else draw_out_and_back
-                )
-                walked = draw(net, vertex, destination.vertex_id)
+                walked = draw_to(net, vertex, destination.vertex_id, shape)
                 _collect(
                     candidates,
                     out.counts,
@@ -395,16 +396,15 @@ def _network(state: PlannerState, constraints: Constraints) -> Network:
     base = state.networks[constraints.activity]
     if not constraints.surface_cost_factors:
         return base
-    surfaces = state.pack.decode("edge_surface")
-    factor = np.ones(len(surfaces))
+    # Compare the coded column, not 100k decoded strings.
+    codes = state.pack["edge_surface"]
+    table = state.pack.manifest["codes"][CODE_TABLES["edge_surface"]]
+    factor = np.ones(len(codes))
     for surface, f in constraints.surface_cost_factors.items():
-        factor[np.array([s == surface for s in surfaces])] = f
+        matching = [c for c, name in enumerate(table) if name == surface]
+        factor[np.isin(codes, matching)] = f
     arrays = dict(state.pack.arrays)
-    for column in (
-        ("edge_cost_foot", "edge_cost_foot_rev")
-        if constraints.activity == "foot"
-        else ("edge_cost_bike", "edge_cost_bike_rev")
-    ):
+    for column in ACTIVITY_COSTS[constraints.activity]:
         cost = arrays[column].copy()
         legal = cost >= 0
         cost[legal] = cost[legal] * factor[legal].astype(np.float32)
@@ -424,8 +424,6 @@ def _destinations(
     lat: float,
     target_m: float,
 ) -> list[Destination]:
-    from vaivia_routes.destinations import INTEREST
-
     wanted: set[str] = set()
     for w in constraints.waypoints:
         if w.role in END_ROLES:
@@ -434,24 +432,28 @@ def _destinations(
         wanted = set(INTEREST)
 
     kinds = pack.decode("place_kind")
+    sources = pack.decode("place_source")
     low, high = crow_band(target_m)
     kx, ky = _metric(lat)
+    # The exact yes/no filters as one vector mask; the distance stays scalar
+    # math.hypot so the numbers match the per-place loop bit for bit.
+    vertices = pack["place_vertex"]
+    candidates = (
+        ~pack["place_is_start"]
+        & (pack["vertex_component"][vertices] == net.main_component)
+        & np.fromiter((k in wanted for k in kinds), dtype=bool, count=len(kinds))
+    )
     pool: list[Destination] = []
-    for i in range(pack.counts["K"]):
-        if pack["place_is_start"][i] or kinds[i] not in wanted:
-            continue
-        vertex = int(pack["place_vertex"][i])
-        if pack["vertex_component"][vertex] != net.main_component:
-            continue
+    for i in np.flatnonzero(candidates).tolist():
+        vertex = int(vertices[i])
         crow = math.hypot(
             kx * (pack["place_lon"][i] - lon), ky * (pack["place_lat"][i] - lat)
         )
         if not (low <= crow <= high):
             continue
-        source = pack.decode("place_source")[i]
         pool.append(
             Destination(
-                place_id=f"{source}:{pack['place_source_id'][i]}",
+                place_id=_place_id(pack, sources, i),
                 kind=kinds[i],
                 name=str(pack["place_name"][i]) or None,
                 vertex_id=vertex,
@@ -490,8 +492,6 @@ STATION_WORDS = frozenset(
 
 
 def _name_hits(pack: Pack, key: str) -> list[tuple[int, float, int, int]]:
-    from vaivia_routes.destinations import INTEREST
-
     kinds = pack.decode("place_kind")
     hits: list[tuple[int, float, int, int]] = []
     for i, raw in enumerate(pack["place_name"]):
@@ -544,7 +544,7 @@ def _named_ends(
         i = found[0]
         ends.append(
             Destination(
-                place_id=f"{sources[i]}:{pack['place_source_id'][i]}",
+                place_id=_place_id(pack, sources, i),
                 kind=kinds[i],
                 name=str(pack["place_name"][i]) or w.name,
                 vertex_id=int(pack["place_vertex"][i]),
@@ -589,9 +589,9 @@ def _collect(
     shape: str,
     destination: Destination | None = None,
 ) -> None:
-    counts["drawn"] = counts.get("drawn", 0) + 1
+    _count(counts, "drawn")
     if walked is None:
-        counts["unroutable"] = counts.get("unroutable", 0) + 1
+        _count(counts, "unroutable")
         return
     assert_connected(walked)
     facts = assemble(walked)
@@ -719,9 +719,7 @@ def _build_document(
 ) -> dict:
     facts: Assembled = entry["facts"]
     destination: Destination | None = entry["destination"]
-    direction = None
-    if shape in DIRECTED_SHAPES:
-        direction = "fwd" if forward_is_stored(facts.coords) else "rev"
+    direction = direction_of(facts.coords, shape)
     rid = route_id([facts.coords], shape, direction or "fwd")
 
     lons = [x for x, _y in facts.coords]
@@ -829,7 +827,7 @@ def _places_along(pack: Pack, coords: list[tuple[float, float]]) -> list[dict]:
         ele = float(pack["place_ele_m"][i])
         rows.append(
             {
-                "id": f"{sources[i]}:{pack['place_source_id'][i]}",
+                "id": _place_id(pack, sources, i),
                 "kind": kinds[i],
                 "name": str(pack["place_name"][i]) or None,
                 "ele_m": None if math.isnan(ele) else ele,
@@ -904,6 +902,38 @@ def _spans(walked: list[WalkedEdge]) -> list[dict]:
                 }
             )
     return spans
+
+
+#: The card fields that describe the route itself — what expect_facts bands
+#: and what a feedback vote is read back by. An allowlist: a new card field
+#: is not written into stored chat rows unless it is named here.
+CARD_FACT_KEYS = (
+    "ordinal",
+    "activity",
+    "shape",
+    "destination_name",
+    "destination_kind",
+    "distance_m",
+    "ascent_m",
+    "descent_m",
+    "lowest_m",
+    "highest_m",
+    "surface_dominant",
+    "surface",
+    "sac_scale",
+    "sac_max",
+    "graded_share",
+    "mtb_rideable",
+    "mtb_scale",
+    "bike_blocked_m",
+    "off_road_share",
+    "car_free",
+)
+
+
+def card_facts(card: dict) -> dict:
+    """The card's facts (CARD_FACT_KEYS), without geometry, ids or ranking."""
+    return {key: card[key] for key in CARD_FACT_KEYS if key in card}
 
 
 def _card(entry: dict, document: dict, constraints: Constraints) -> dict:

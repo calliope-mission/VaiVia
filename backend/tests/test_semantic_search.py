@@ -4,6 +4,8 @@ from core.embeddings import embedding_input, input_sha
 from scripts.embed_trails import plan
 from tests.conftest import TRAIL_ROW
 
+USER = {"x-user-id": "u1"}
+
 
 def scored_row(**overrides):
     row = {**TRAIL_ROW, "score": 0.91}
@@ -13,7 +15,9 @@ def scored_row(**overrides):
 
 def test_unpopulated_index_returns_503_not_empty(client, db):
     db.when("count_embedded_trails", [{"trails": 3, "embedded": 0}])
-    response = client.post("/trails/semantic-search", json={"query": "lake views"})
+    response = client.post(
+        "/trails/semantic-search", json={"query": "lake views"}, headers=USER
+    )
     assert response.status_code == 503
     assert "unpopulated" in response.json()["detail"]
     # The refusal must happen before any embedding is spent.
@@ -25,7 +29,9 @@ def test_search_embeds_the_query_and_returns_scored_trails(client, db, embedder)
     db.when("semantic_search_trails", [scored_row()])
 
     response = client.post(
-        "/trails/semantic-search", json={"query": "quiet forest ride", "limit": 3}
+        "/trails/semantic-search",
+        json={"query": "quiet forest ride", "limit": 3},
+        headers=USER,
     )
     assert response.status_code == 200
     body = response.json()
@@ -41,15 +47,61 @@ def test_search_embeds_the_query_and_returns_scored_trails(client, db, embedder)
 
 
 def test_query_shorter_than_three_chars_is_rejected(client):
-    response = client.post("/trails/semantic-search", json={"query": "ok"})
+    response = client.post(
+        "/trails/semantic-search", json={"query": "ok"}, headers=USER
+    )
     assert response.status_code == 422
 
 
 def test_limit_is_capped(client):
     response = client.post(
-        "/trails/semantic-search", json={"query": "anything", "limit": 100}
+        "/trails/semantic-search",
+        json={"query": "anything", "limit": 100},
+        headers=USER,
     )
     assert response.status_code == 422
+
+
+def test_semantic_search_needs_a_user(client):
+    response = client.post("/trails/semantic-search", json={"query": "lake views"})
+    assert response.status_code == 401
+
+
+def test_spent_daily_cap_refuses_before_any_embedding(client, db, embedder):
+    # Embedding the query is an OpenAI call: the cap is checked first, as /chat
+    # checks it, so a user past the cap cannot keep spending here.
+    import asyncio
+
+    from api.main import app
+    from core.config import get_settings
+
+    limit = get_settings().daily_token_quota_per_user
+    asyncio.run(app.state.store.record_usage("u1", None, "m", limit, 0))
+    db.when("count_embedded_trails", [{"trails": 3, "embedded": 3}])
+
+    response = client.post(
+        "/trails/semantic-search", json={"query": "lake views"}, headers=USER
+    )
+    assert response.status_code == 429
+    assert embedder.calls == []
+    assert db.calls == []
+
+
+def test_the_query_embedding_is_billed_to_the_user(client, db):
+    # The cap is checked before the call; the tokens must also count after,
+    # or embeddings are free under it forever.
+    import asyncio
+
+    from api.main import app
+
+    db.when("count_embedded_trails", [{"trails": 3, "embedded": 3}])
+    db.when("semantic_search_trails", [])
+    response = client.post(
+        "/trails/semantic-search", json={"query": "quiet forest ride"}, headers=USER
+    )
+    assert response.status_code == 200
+    # FakeEmbedder bills one token per word.
+    assert asyncio.run(app.state.store.tokens_used_today("u1")) == 3
 
 
 # ── Embedding job planning (pure functions, no db) ────────────────────────────

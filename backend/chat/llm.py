@@ -13,18 +13,9 @@ from typing import Any, Protocol
 from chat.intents import PlanEnvelope, to_strict_schema
 from chat.prompts import ANSWER_SYSTEM_PROMPT, PLAN_SYSTEM_PROMPT
 from core.config import get_settings
+from core.usage import Usage
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class Usage:
-    input_tokens: int = 0
-    output_tokens: int = 0
-
-    @property
-    def total(self) -> int:
-        return self.input_tokens + self.output_tokens
 
 
 @dataclass
@@ -42,10 +33,17 @@ class LLMClient(Protocol):
     ) -> PlanResult: ...
 
     def stream_answer(
-        self, message: str, results_json: str, history: list[dict[str, str]]
-    ) -> AsyncIterator[str]: ...
-
-    def last_answer_usage(self) -> Usage: ...
+        self,
+        message: str,
+        results_json: str,
+        history: list[dict[str, str]],
+        usage: Usage,
+    ) -> AsyncIterator[str]:
+        """Stream the answer; fill `usage` (the caller's own record) when the
+        provider reports it. Per call, never on the client: one client serves
+        every concurrent chat, and a shared field let two streams swap counts
+        before the ledger read them."""
+        ...
 
 
 class OpenAIClient:
@@ -58,7 +56,8 @@ class OpenAIClient:
         self._client = AsyncOpenAI(api_key=api_key or settings.openai_api_key)
         self._intent_model = settings.intent_model
         self._answer_model = settings.answer_model
-        self._answer_usage = Usage()
+        # Built once: ~18 ms of event-loop time per turn otherwise.
+        self._plan_schema = to_strict_schema(PlanEnvelope)
 
     async def extract_plan(
         self,
@@ -69,8 +68,6 @@ class OpenAIClient:
         # The standing plan rides in as validated intent JSON — the model sees
         # WHAT is in force so it can emit only the delta; it still cannot name
         # a template or an id, because the envelope schema has nowhere to put one.
-        import json
-
         messages: list[dict[str, str]] = [
             {"role": "system", "content": PLAN_SYSTEM_PROMPT},
             *history,
@@ -91,7 +88,7 @@ class OpenAIClient:
                 "json_schema": {
                     "name": "plan_envelope",
                     "strict": True,
-                    "schema": to_strict_schema(PlanEnvelope),
+                    "schema": self._plan_schema,
                 },
             },
             temperature=0,
@@ -104,9 +101,12 @@ class OpenAIClient:
         return PlanResult(envelope=PlanEnvelope.model_validate_json(raw), usage=usage)
 
     async def stream_answer(
-        self, message: str, results_json: str, history: list[dict[str, str]]
+        self,
+        message: str,
+        results_json: str,
+        history: list[dict[str, str]],
+        usage: Usage,
     ) -> AsyncIterator[str]:
-        self._answer_usage = Usage()
         stream = await self._client.chat.completions.create(
             model=self._answer_model,
             messages=[
@@ -121,17 +121,12 @@ class OpenAIClient:
         )
         async for chunk in stream:
             if chunk.usage is not None:
-                self._answer_usage = Usage(
-                    input_tokens=chunk.usage.prompt_tokens or 0,
-                    output_tokens=chunk.usage.completion_tokens or 0,
-                )
+                usage.input_tokens = chunk.usage.prompt_tokens or 0
+                usage.output_tokens = chunk.usage.completion_tokens or 0
             for choice in chunk.choices:
                 delta = choice.delta.content
                 if delta:
                     yield delta
-
-    def last_answer_usage(self) -> Usage:
-        return self._answer_usage
 
 
 def results_to_json(payload: Any) -> str:

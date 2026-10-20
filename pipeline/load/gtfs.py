@@ -17,13 +17,12 @@ from __future__ import annotations
 import argparse
 import csv
 import io
-import json
 import uuid
 import zipfile
 
 from shapely.geometry import Point
 
-from core import REGIONS, connect
+from core import REGIONS, connect, finish_run, start_run
 from load.osm import ewkb4326, regions_for
 
 
@@ -123,10 +122,7 @@ def main() -> None:
         )
 
     with connect() as conn:
-        conn.execute(
-            "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, 'load', %s)",
-            (run_id, json.dumps({"feed": args.feed, "loader": "gtfs"})),
-        )
+        start_run(conn, run_id, "load", {"feed": args.feed, "loader": "gtfs"})
         conn.execute("DELETE FROM staging.gtfs_stop WHERE feed = %s", (args.feed,))
         with (
             conn.cursor() as cur,
@@ -156,10 +152,7 @@ def main() -> None:
             "with_service": served,
             "with_service_dates": dated,
         }
-        conn.execute(
-            "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
-            (json.dumps(counts), run_id),
-        )
+        finish_run(conn, run_id, counts)
 
     print(f"{args.feed}: {len(rows)} stops in-region, {served} with service")
     for name in sorted({r["name"] for r in rows if r["n_trips"] > 0})[:12]:

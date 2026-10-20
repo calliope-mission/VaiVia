@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Full checks (tests, frontend build) on the areas the pushed commits touch.
+# Tags and deletions push nothing to check. Skip once with: git push --no-verify
+zero=0000000000000000000000000000000000000000
+list="$(mktemp)"
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_ref" in refs/heads/*) ;; *) continue ;; esac
+  [ "$local_sha" = "$zero" ] && continue
+  if [ "$remote_sha" = "$zero" ]; then
+    base="$(git merge-base "$local_sha" origin/develop 2>/dev/null || true)"
+  else
+    base="$remote_sha"
+  fi
+  [ -n "$base" ] && git diff --name-only "$base" "$local_sha" >> "$list"
+done
+if [ ! -s "$list" ]; then rm -f "$list"; exit 0; fi
+bash "$(git rev-parse --show-toplevel)/infra/check.sh" --files-from="$list"
+status=$?
+rm -f "$list"
+exit $status

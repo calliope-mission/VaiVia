@@ -20,7 +20,6 @@ from pathlib import Path
 
 QUERIES_PATH = Path(__file__).resolve().parent / "queries.cypher"
 
-_NAME_RE = re.compile(r"^//\s*name:\s*(\S+)\s*$", re.MULTILINE)
 _FRAGMENT_RE = re.compile(r"^//\s*fragment:\s*(\S+)\s*$", re.MULTILINE)
 _MARKER_RE = re.compile(r"^//\s*(?:name|fragment):\s*\S+\s*$", re.MULTILINE)
 _INCLUDE_RE = re.compile(r"^//\s*include:\s*(\S+)\s*$", re.MULTILINE)
@@ -89,8 +88,13 @@ def parse(text: str) -> dict[str, str]:
 
 
 @lru_cache
+def templates(path: Path = QUERIES_PATH) -> dict[str, str]:
+    """A .cypher file's named templates, parsed once per process."""
+    return parse(path.read_text(encoding="utf-8"))
+
+
 def _templates() -> dict[str, str]:
-    return parse(QUERIES_PATH.read_text(encoding="utf-8"))
+    return templates()
 
 
 def get_query(name: str) -> str:

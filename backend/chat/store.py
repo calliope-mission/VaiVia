@@ -4,6 +4,7 @@ Schema: infra/supabase/migrations/0001_chat_and_quotas.sql. The in-memory
 implementation is the test double and needs no database.
 """
 
+import json
 import logging
 from dataclasses import dataclass, field
 from datetime import date
@@ -158,7 +159,6 @@ class PostgresStore:
         intent: dict[str, Any] | None = None,
         result_refs: dict[str, Any] | None = None,
     ) -> str:
-        import json
 
         return await self._pool.fetchval(
             """
@@ -214,7 +214,6 @@ class PostgresStore:
         turns predate the standing-plan build simply returns intents without
         a "standing" key, which downstream treats as no plan.
         """
-        import json
 
         value = await self._pool.fetchval(
             """

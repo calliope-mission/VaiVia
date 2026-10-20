@@ -144,9 +144,7 @@ def route_id(
     """The id for this ground, this shape, this direction.
 
     Directed shapes require a direction ('fwd' or 'rev'); undirected shapes
-    ignore it. P8 emits the `:rev` siblings; until then every directed
-    document is the `:fwd` one and `reverse_of` names the id its sibling
-    will carry.
+    ignore it.
     """
     core = f"{PREFIX}-{digest(pieces)}"
     if shape in DIRECTED_SHAPES:
@@ -154,6 +152,14 @@ def route_id(
             raise ValueError(f"directed shape {shape!r} needs direction fwd|rev")
         return f"{core}-{direction}"
     return core
+
+
+def direction_of(coords: Sequence[Coord], shape: str) -> str | None:
+    """'fwd' or 'rev' for the stored orientation of a directed shape, from
+    geometry alone; None for an undirected shape."""
+    if shape not in DIRECTED_SHAPES:
+        return None
+    return "fwd" if forward_is_stored(coords) else "rev"
 
 
 def sibling_id(one_id: str) -> str | None:

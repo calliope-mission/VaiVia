@@ -1,9 +1,7 @@
 """Stored route documents: hydration, geometry and detail for saved routes.
 
-POI-to-POI routing used to live here too, over a per-request GDS projection.
-It went with R7 (chore/retire-catalogue): nothing called `POST /routes`, and
-the A-to-B ask that IS reachable answers through /chat's RouteIntent, which
-walks CONNECTS_TO with shortestPath and never touches GDS.
+No route is drawn here. An A-to-B ask reaches /chat as a RouteIntent, which
+the composer turns into an outing drawn over the pack (docs/route-design.md).
 """
 
 import json
@@ -21,6 +19,7 @@ from api.models import (
 )
 from core.config import get_settings
 from core.geo import polyline_length_m
+from graph.neo4j_client import Neo4jClient
 
 logger = logging.getLogger(__name__)
 
@@ -150,12 +149,16 @@ async def routes_by_ids(ids: str, db: DbDep) -> dict:
     The literal path registers before the /routes/{route_id} patterns.
     """
     wanted = [part.strip() for part in ids.split(",") if part.strip()][:100]
-    rows = await db.run_named("routes_by_ids", route_ids=wanted) if wanted else []
+    routes, missing = await hydrate(db, wanted)
+    return {"routes": routes, "missing": missing}
+
+
+async def hydrate(db: Neo4jClient, ids: list[str]) -> tuple[list[dict], list[str]]:
+    """Saved route ids as cards, in the order given, and the ids with no
+    saved :Route — reported, never silently dropped."""
+    rows = await db.run_named("routes_by_ids", route_ids=ids) if ids else []
     by_id = {row["id"]: row for row in rows}
-    return {
-        "routes": [by_id[i] for i in wanted if i in by_id],
-        "missing": [i for i in wanted if i not in by_id],
-    }
+    return [by_id[i] for i in ids if i in by_id], [i for i in ids if i not in by_id]
 
 
 @router.get("/routes/{route_id}/geojson", response_model=RouteGeoJson)

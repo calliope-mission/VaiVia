@@ -24,12 +24,19 @@ Run from backend/:
     uv run python -m scripts.eval_golden --graph             # + live retrieval
     uv run python -m scripts.eval_golden --graph --answers   # + answer checks
     uv run python -m scripts.eval_golden --only g27,g49      # rerun two entries
+    uv run python -m scripts.eval_golden --graph --show-card --only g29  # pin
 
 Every FULL run appends one JSON line to eval_runs.jsonl in backend/: date,
 commit, the scores, and — since 2026-08-29 — which entries failed and how each
 retrieval expectation landed. The aggregates say a score moved; the per-entry
 maps say WHICH question moved, which is the difference between a trend and a
 lead. Both live on the same line, so `tail -2` is the whole diff tooling.
+
+Under --graph the line also carries what came back (since 2026-10-18, evals
+E1): ``outcomes`` counts, per block, the executed entries that were drawn,
+found nothing (``no_route``: the planner's own "nothing fits"), or were
+clarified by Python first; ``empty`` names those entries; ``pack_run_id`` and
+``facts_stale`` say which pack the score was read against.
 
 --only runs a subset and deliberately does NOT log: a partial total in the
 trend is worse than a gap in it. Use it to read one failure again without
@@ -43,9 +50,9 @@ is graded by "expect_facts" bands against the pack named in "pack_run_id". An en
 "turns" instead of "question" is a CONVERSATION: each turn runs through the
 same extract -> compose -> apply_delta loop the orchestrator uses, the
 standing plan threading between turns, and the expectation addresses the
-final turn's plan. A numeric expectation may be {"lt": x} / {"lte": x} /
-{"gt": x} where a refinement's exact number is the model's to choose
-("shorter") but its direction is not.
+final turn's plan. A numeric expectation may be a band — any of {"lt": x},
+{"lte": x}, {"gt": x}, {"gte": x}, combined — where a refinement's exact
+number is the model's to choose ("shorter") but its direction is not.
 """
 
 import argparse
@@ -53,6 +60,7 @@ import asyncio
 import datetime
 import json
 import logging
+import operator
 import re
 import subprocess
 from pathlib import Path
@@ -66,8 +74,9 @@ from chat.composer import (
     standing_dump,
     standing_load,
 )
-from chat.llm import OpenAIClient, results_to_json
+from chat.llm import OpenAIClient, Usage, results_to_json
 from chat.orchestrator import ChatOrchestrator, _answer_view  # noqa: SLF001
+from chat.planner import card_facts
 from chat.sanitize import find_link
 
 DATASET = Path(__file__).resolve().parent.parent / "fixtures" / "golden_questions.json"
@@ -87,6 +96,25 @@ PACK_DIR = Path(
 )
 
 
+#: Band operators, shared by the plan and the facts checks.
+BAND_OPS = {
+    "lt": operator.lt,
+    "lte": operator.le,
+    "gt": operator.gt,
+    "gte": operator.ge,
+}
+
+
+def is_band(want: Any) -> bool:
+    return isinstance(want, dict) and bool(want.keys() & BAND_OPS.keys())
+
+
+def in_band(want: dict[str, Any], got: Any) -> bool:
+    return got is not None and all(
+        BAND_OPS[op](got, bound) for op, bound in want.items() if op in BAND_OPS
+    )
+
+
 def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
     """Band checks over the FIRST drawn card — distance, ascent, surface
     shares, ends-at kind, car-free — the planner's honesty, measured."""
@@ -99,15 +127,8 @@ def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
         got: Any = card
         for part in key.split("."):
             got = got.get(part) if isinstance(got, dict) else None
-        if isinstance(want, dict) and want.keys() & {"lt", "lte", "gt", "gte"}:
-            ok = (
-                got is not None
-                and ("lt" not in want or got < want["lt"])
-                and ("lte" not in want or got <= want["lte"])
-                and ("gt" not in want or got > want["gt"])
-                and ("gte" not in want or got >= want["gte"])
-            )
-            if not ok:
+        if is_band(want):
+            if not in_band(want, got):
                 problems.append(f"facts {key}: want {want}, got {got}")
         elif isinstance(want, list):
             if got not in want:
@@ -115,6 +136,42 @@ def check_facts(expected: dict[str, Any], results: dict[str, Any]) -> list[str]:
         elif got != want:
             problems.append(f"facts {key}: want {want}, got {got}")
     return problems
+
+
+def outcome(plan: ComposedPlan, results: dict[str, Any]) -> dict[str, str]:
+    """How each block of an executed plan came back — the empty-result rate a
+    pass/fail cannot show (evals E1).
+
+    ``drawn``: "drawn" (cards), "no_route" (the planner drew nothing and said
+    so with its ``counts``, orchestrator.py:413-418), "clarified" (Python
+    asked first: coverage, an unknown start, an infeasible ask — no draw ran),
+    or "no_loops" (cards expected, none came). ``trails``: "found" or
+    "empty". A clarification poisons the turn, so no trails block beside it.
+    """
+    marks: dict[str, str] = {}
+    clarified = "clarification" in results
+    if plan.outing is not None:
+        if results.get("loops"):
+            marks["drawn"] = "drawn"
+        elif clarified and "counts" in results:
+            marks["drawn"] = "no_route"
+        elif clarified:
+            marks["drawn"] = "clarified"
+        else:
+            marks["drawn"] = "no_loops"
+    if (plan.search is not None or plan.theme is not None) and not clarified:
+        marks["trails"] = "found" if results.get("trails") else "empty"
+    return marks
+
+
+def tally(marks: dict[str, dict[str, str]]) -> dict[str, dict[str, int]]:
+    """Per block, how many entries landed in each outcome."""
+    counts: dict[str, dict[str, int]] = {}
+    for blocks in marks.values():
+        for block, mark in blocks.items():
+            counts.setdefault(block, {})
+            counts[block][mark] = counts[block].get(mark, 0) + 1
+    return {block: dict(sorted(c.items())) for block, c in sorted(counts.items())}
 
 
 def select(entries: list[dict[str, Any]], only: str | None) -> list[dict[str, Any]]:
@@ -169,14 +226,8 @@ def check_plan(expected: dict[str, Any], plan: ComposedPlan) -> list[str]:
             elif isinstance(want, list):
                 if not set(want) <= set(got or []):
                     problems.append(f"{key}: want superset of {want}, got {got}")
-            elif isinstance(want, dict) and want.keys() & {"lt", "lte", "gt"}:
-                ok = (
-                    got is not None
-                    and ("lt" not in want or got < want["lt"])
-                    and ("lte" not in want or got <= want["lte"])
-                    and ("gt" not in want or got > want["gt"])
-                )
-                if not ok:
+            elif is_band(want):
+                if not in_band(want, got):
                     problems.append(f"{key}: want {want}, got {got}")
             elif got != want:
                 problems.append(f"{key}: want {want}, got {got}")
@@ -270,6 +321,11 @@ async def main() -> None:
         metavar="IDS",
         help="run only these dataset ids (comma-separated); not logged",
     )
+    parser.add_argument(
+        "--show-card",
+        action="store_true",
+        help="with --graph, print the first drawn card's facts (to pin expect_facts)",
+    )
     args = parser.parse_args()
     if args.answers and not args.graph:
         parser.error("--answers needs --graph: answers are grounded in results")
@@ -304,6 +360,7 @@ async def main() -> None:
     # tells decomposition drift from answer drift without rerunning anything.
     failed: dict[str, list[str]] = {}
     retrieval_marks: dict[str, str] = {}
+    outcomes: dict[str, dict[str, str]] = {}
     try:
         for entry in entries:
             turns = entry.get("turns") or [entry["question"]]
@@ -345,13 +402,23 @@ async def main() -> None:
                         f"{entry.get('pack_run_id')!r}, loaded {planner.run_id!r}"
                     )
                     expected_facts = {}
-            wants_execution = expected_trails or expected_facts or args.answers
+            wants_execution = (
+                expected_trails or expected_facts or args.answers or args.show_card
+            )
             if not (args.graph and wants_execution and not plan.is_clarify):
                 continue
 
-            results, _ = await orchestrator._execute(
-                plan
-            )  # noqa: SLF001 — eval reuses the real path
+            # The eval reuses the real path.
+            results, _ = await orchestrator._execute(plan)  # noqa: SLF001
+            marks = outcome(plan, results)
+            if marks:
+                outcomes[entry["id"]] = marks
+                print(
+                    "         outcome: "
+                    + ", ".join(f"{block}={mark}" for block, mark in marks.items())
+                )
+            if args.show_card and results.get("loops"):
+                print(f"         card: {card_facts(results['loops'][0])}")
             if expected_facts:
                 facts_problems = check_facts(expected_facts, results)
                 facts_total += 1
@@ -382,7 +449,7 @@ async def main() -> None:
                     [
                         chunk
                         async for chunk in client.stream_answer(
-                            turns[-1], results_to_json(view), []
+                            turns[-1], results_to_json(view), [], Usage()
                         )
                     ]
                 )
@@ -418,8 +485,20 @@ async def main() -> None:
                 + (f", {facts_stale} stale" if facts_stale else "")
             )
             summary["facts"] = [facts_pass, facts_total]
-            if facts_stale:
-                summary["facts_stale"] = facts_stale
+        # Always present under --graph, zeros included: a score is read
+        # against the pack that produced it, and a rebuild must show up as
+        # stale facts, never as a regression.
+        summary["facts_stale"] = facts_stale
+        summary["pack_run_id"] = planner.run_id if planner is not None else None
+        # What came back, per block, over every EXECUTED entry. Under
+        # --graph --answers that is every non-clarify plan; under bare
+        # --graph only the pinned ones.
+        summary["outcomes"] = tally(outcomes)
+        for block, counts in summary["outcomes"].items():
+            print(
+                f"{block + ':':<15}"
+                + ", ".join(f"{n} {mark}" for mark, n in counts.items())
+            )
     if args.answers:
         print(f"answers:       {answer_pass}/{answer_total} passed")
         summary["answers"] = [answer_pass, answer_total]
@@ -428,6 +507,12 @@ async def main() -> None:
     summary["failed"] = failed
     if args.graph:
         summary["retrieval"] = retrieval_marks
+        # Only the entries that came back without what they asked for.
+        summary["empty"] = {
+            entry_id: marks
+            for entry_id, marks in outcomes.items()
+            if any(mark not in ("drawn", "found") for mark in marks.values())
+        }
     if args.only:
         print("\n--only: partial run, not appended to eval_runs.jsonl")
         return

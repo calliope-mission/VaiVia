@@ -47,7 +47,7 @@
 
 | file | status | next |
 |---|---|---|
-| `plans/evals.md` | todo | decide E5 (the :Trail layer in production) before D4, then E1 |
+| `plans/evals.md` | todo | E2 done; E3 waits for beta use. Pending, owner's call: the planner fix for literal no-asphalt, then pin surface.asphalt lte 0.05 on fb-c36ae299 and g61 |
 
 ### beta-hardening
 

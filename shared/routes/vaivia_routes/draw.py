@@ -10,11 +10,9 @@ from __future__ import annotations
 
 import itertools
 
-from vaivia_routes.assemble import WalkedEdge, strict_return
+from vaivia_routes.assemble import Coord, WalkedEdge, strict_return
 from vaivia_routes.loops import ring_points
 from vaivia_routes.network import Network
-
-Coord = tuple[float, float]
 
 
 def draw_loop(
@@ -57,6 +55,15 @@ def draw_out_and_back(
     if back is None:
         return None
     return net.walked(out + back)
+
+
+def draw_to(
+    net: Network, start_vertex: int, destination_vertex: int, shape: str
+) -> list[WalkedEdge] | None:
+    """A there-and-back to a destination: a strict retrace for
+    `out_and_back`, an alternative way home otherwise."""
+    draw = draw_strict_out_and_back if shape == "out_and_back" else draw_out_and_back
+    return draw(net, start_vertex, destination_vertex)
 
 
 def draw_strict_out_and_back(

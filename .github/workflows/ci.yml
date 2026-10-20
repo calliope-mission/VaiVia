@@ -1,9 +1,9 @@
 name: CI
 
+# Off since 2026-10-18 (owner's call): the checks run locally, infra/check.sh
+# through .githooks/. Kept as the reference list and for a manual run.
 on:
-  push:
-    branches: [main, develop]
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   backend:

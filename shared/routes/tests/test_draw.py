@@ -7,10 +7,10 @@ crash, it reports a mountain loop as flat.
 from __future__ import annotations
 
 import pytest
+from factories import edge
 
 from vaivia_routes.assemble import (
     Assembled,
-    WalkedEdge,
     assemble,
     climb,
     concatenate,
@@ -22,37 +22,6 @@ from vaivia_routes.assemble import (
 )
 from vaivia_routes.ids import route_id
 from vaivia_routes.loops import edge_jaccard, keep_distinct, ring_points
-
-
-def edge(
-    edge_id: int = 1,
-    forward: bool = True,
-    length_m: float = 100.0,
-    coords: list | None = None,
-    profile_m: list | None = None,
-    ascent_m: float | None = 0.0,
-    descent_m: float | None = 0.0,
-    surface: str | None = None,
-    sac: str | None = None,
-    mtb_scale: str | None = None,
-    highway: str | None = "path",
-    bike: bool = True,
-) -> WalkedEdge:
-    return WalkedEdge(
-        edge_id,
-        forward,
-        length_m,
-        coords or [(9.30, 45.90), (9.31, 45.91)],
-        profile_m,
-        ascent_m,
-        descent_m,
-        surface,
-        sac,
-        mtb_scale,
-        highway,
-        bike,
-    )
-
 
 # ── The id ── minted by pipeline/ids.py since the v2 cutover; its own
 # suite (tests/test_ids.py) pins rounding, direction, folding and format.
@@ -317,26 +286,19 @@ def test_strict_return_is_the_same_edges_reversed_and_flipped():
 def test_urban_share_is_reversal_invariant_and_absent_is_not_zero():
     from vaivia_routes.assemble import urban
 
-    def edge(eid, forward, urban_m):
-        return WalkedEdge(
-            edge_id=eid,
-            forward=forward,
-            length_m=1000.0,
-            coords=[(9.3, 45.9), (9.31, 45.91)],
-            profile_m=None,
-            ascent_m=None,
-            descent_m=None,
-            surface=None,
-            sac_scale=None,
-            mtb_scale=None,
-            highway="path",
-            routable_bike=True,
-            urban_m=urban_m,
-        )
-
-    walked = [edge(1, True, 250.0), edge(2, False, 750.0)]
+    walked = [
+        edge(1, True, length_m=1000.0, urban_m=250.0),
+        edge(2, False, length_m=1000.0, urban_m=750.0),
+    ]
     assert urban(walked) == 0.5
-    flipped = [edge(2, True, 750.0), edge(1, False, 250.0)]
+    flipped = [
+        edge(2, True, length_m=1000.0, urban_m=750.0),
+        edge(1, False, length_m=1000.0, urban_m=250.0),
+    ]
     assert urban(flipped) == 0.5
     # One unmeasured edge makes the share unknown, never smaller.
-    assert urban([edge(1, True, 250.0), edge(2, True, None)]) is None
+    unmeasured = [
+        edge(1, True, length_m=1000.0, urban_m=250.0),
+        edge(2, True, length_m=1000.0, urban_m=None),
+    ]
+    assert urban(unmeasured) is None

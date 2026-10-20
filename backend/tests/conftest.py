@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from api.deps import get_db
 from core.config import get_settings
+from core.usage import Usage
 from graph.query_loader import get_query
 
 
@@ -72,8 +73,12 @@ class FakeEmbedder:
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
 
-    async def embed_texts(self, texts: list[str]) -> list[list[float]]:
+    async def embed_texts(
+        self, texts: list[str], usage: Usage | None = None
+    ) -> list[list[float]]:
         self.calls.append(list(texts))
+        if usage is not None:  # one token per word: enough to see it billed
+            usage.input_tokens += sum(len(t.split()) for t in texts)
         return [[1.0] + [0.0] * 1535 for _ in texts]
 
 
@@ -91,10 +96,9 @@ class UnusableLLM:
     ) -> Any:
         raise AssertionError("test reached the real LLM seam; inject a stub")
 
-    async def stream_answer(self, message: Any, results_json: Any, history: Any) -> Any:
-        raise AssertionError("test reached the real LLM seam; inject a stub")
-
-    def last_answer_usage(self) -> Any:
+    async def stream_answer(
+        self, message: Any, results_json: Any, history: Any, usage: Any
+    ) -> Any:
         raise AssertionError("test reached the real LLM seam; inject a stub")
 
 
@@ -123,14 +127,18 @@ def client(db: FakeDb, embedder: FakeEmbedder) -> TestClient:
     # live local stack, and a test suite must never write real favorites.
     from api.routes.favorites import InMemoryFavorites
     from api.routes.feedback import InMemoryFeedback
+    from chat.store import InMemoryStore
 
     app.state.favorites = InMemoryFavorites()
     app.state.feedback = InMemoryFeedback()
+    # The usage ledger too: /trails/semantic-search reads the daily cap.
+    app.state.store = InMemoryStore()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
     app.state.favorites = None
     app.state.feedback = None
+    app.state.store = None
 
 
 TRAIL_ROW = {

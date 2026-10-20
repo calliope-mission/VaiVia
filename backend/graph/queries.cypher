@@ -122,7 +122,7 @@ LIMIT $limit
 
 // name: count_embedded_trails
 // Gate for semantic search: the endpoint returns 503 while this is zero
-// (unpopulated index must never masquerade as "no results" — CLAUDE.md).
+// (unpopulated index must never masquerade as "no results" — docs/decisions.md).
 MATCH (t:Trail)
 RETURN count(t) AS trails,
        count(t.description_embedding) AS embedded
@@ -318,18 +318,6 @@ RETURN r.route_id AS id,
 
 // name: healthcheck
 RETURN 1 AS ok
-
-// name: graph_counts
-// Ingestion smoke check: re-running ingestion must not change these numbers.
-MATCH (t:Trail) WITH count(t) AS trails
-MATCH (s:Segment) WITH trails, count(s) AS segments
-MATCH (i:Intersection) WITH trails, segments, count(i) AS intersections
-MATCH (p:POI) WITH trails, segments, intersections, count(p) AS pois
-MATCH ()-[c:CONNECTS_TO]->() WITH trails, segments, intersections, pois,
-     count(c) AS connects_to
-MATCH ()-[co:COMPOSED_OF]->()
-RETURN trails, segments, intersections, pois, connects_to,
-       count(co) AS composed_of
 
 // name: routes_by_ids
 // Hydrate favorite routes through the shared card fragment -- literally

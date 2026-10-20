@@ -1,5 +1,12 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(gh pr create:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(git tag:*)",
+      "Bash(gh release create:*)",
+      "Bash(supabase db push:*)"
+    ],
     "deny": [
       "Read(./.claude/worktrees/**)",
       "Read(./.history/**)",
@@ -31,7 +38,15 @@
       "Read(**/*.ttf)",
       "Read(**/*.pdf)",
       "Read(./docs/pm-log.jsonl)",
-      "Read(**/*.lock)"
+      "Read(**/*.lock)",
+      "Bash(git push --no-verify:*)",
+      "Bash(git push --force:*)"
+    ],
+    "ask": [
+      "Edit(/CLAUDE.md)",
+      "Edit(/.claude/settings.json)",
+      "Edit(/.claude/output-styles/**)",
+      "Bash(git push *)"
     ]
   },
   "hooks": {
@@ -82,5 +97,6 @@
   "enabledPlugins": {
     "evals-skills@hamelsmu-evals-skills": true
   },
-  "plansDirectory": "./docs/plans"
+  "plansDirectory": "./docs/plans",
+  "outputStyle": "VaiVia"
 }

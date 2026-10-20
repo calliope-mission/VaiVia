@@ -7,14 +7,16 @@ variables already live.
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
+from typing import Any
 
 import psycopg
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# The working CRS pair (docs/plan.md): geometry is stored in 4326; length,
+# The working CRS pair: geometry is stored in 4326; length,
 # buffer and area computations happen in UTM 32N.
 CRS_STORAGE = 4326
 CRS_METRIC = 32632
@@ -37,11 +39,6 @@ def env_values() -> dict[str, str]:
             if sep and not key.strip().startswith("#"):
                 values[key.strip()] = value.strip()
     return values
-
-
-def env_value(key: str) -> str | None:
-    """One setting, environment first, then the repo root .env."""
-    return os.environ.get(key) or env_values().get(key) or None
 
 
 def database_url() -> str:
@@ -84,3 +81,21 @@ def connect() -> psycopg.Connection:
     if this store ever leaves localhost, port the host-based rule from
     backend/core/pg.py rather than adding sslmode to a URL."""
     return psycopg.connect(database_url())
+
+
+def start_run(
+    conn: psycopg.Connection, run_id: str, stage: str, parameters: Any
+) -> None:
+    """Open a row in the run ledger, provenance.build_run."""
+    conn.execute(
+        "INSERT INTO provenance.build_run (run_id, stage, parameters) VALUES (%s, %s, %s)",
+        (run_id, stage, json.dumps(parameters)),
+    )
+
+
+def finish_run(conn: psycopg.Connection, run_id: str, counts: Any) -> None:
+    """Close a run-ledger row with what the run produced."""
+    conn.execute(
+        "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
+        (json.dumps(counts), run_id),
+    )

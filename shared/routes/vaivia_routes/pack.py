@@ -112,12 +112,12 @@ CODE_TABLES: dict[str, str] = {
     "place_start_class": "start_class",
 }
 
-COST_COLUMNS = (
-    "edge_cost_foot",
-    "edge_cost_foot_rev",
-    "edge_cost_bike",
-    "edge_cost_bike_rev",
-)
+#: activity -> (forward cost column, reverse cost column)
+ACTIVITY_COSTS = {
+    "foot": ("edge_cost_foot", "edge_cost_foot_rev"),
+    "mtb": ("edge_cost_bike", "edge_cost_bike_rev"),
+}
+COST_COLUMNS = tuple(col for pair in ACTIVITY_COSTS.values() for col in pair)
 
 
 class PackError(ValueError):
