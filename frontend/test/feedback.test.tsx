@@ -11,7 +11,6 @@ import type { ChatMessage } from '@/lib/types';
 const api = vi.hoisted(() => ({
   fetchRouteGeoJson: vi.fn(async () => null),
   fetchRouteDetail: vi.fn(async () => null),
-  fetchTrailGeoJson: vi.fn(async () => null),
   sendChat: vi.fn(),
   sendFeedback: vi.fn(async () => undefined),
 }));

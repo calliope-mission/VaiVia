@@ -25,8 +25,6 @@ const SUGGESTIONS = [
   'an easy mountain bike loop from Bergamo, about two hours',
 ];
 
-/** Where the card list folds when the results event carries no
- *  answered_count (older stored turns). */
 /** Refinement chips under a drawn answer: each tap is a TYPED delta the
  *  backend merges in Python — no model call, values computed from the cards
  *  on screen so "shorter" means shorter than what you are looking at. */
@@ -46,6 +44,8 @@ function chipsFor(loops: Loop[]): { label: string; chip: Record<string, unknown>
   return chips;
 }
 
+/** Where the card list folds when the results event carries no
+ *  answered_count (older stored turns). */
 const DEFAULT_FOLD = 5;
 
 interface Props {
@@ -55,7 +55,6 @@ interface Props {
   initialConversationId?: string | null;
   initialMessages?: ChatMessage[];
   /** Fired when the backend assigns an id to a brand-new conversation. */
-  onConversationCreated?: (id: string) => void;
   /** Clear chat: the page bumps its remount epoch — an explicit user action,
    *  never an SSE event, so the mid-stream remount bug stays impossible. */
   onClear?: () => void;
@@ -78,7 +77,6 @@ interface Props {
 export function ChatPanel({
   initialConversationId = null,
   initialMessages = [],
-  onConversationCreated,
   onClear,
   favorites,
   onToggleFavorite,
@@ -122,7 +120,11 @@ export function ChatPanel({
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // One smooth scroll per frame, not one restarted per streamed word.
+    const frame = requestAnimationFrame(() =>
+      endRef.current?.scrollIntoView({ behavior: 'smooth' }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [messages]);
 
   /** Open a card in place: its line, and its detail when it has no profile
@@ -164,7 +166,6 @@ export function ChatPanel({
       })) {
         switch (event.type) {
           case 'conversation':
-            if (conversationId === null) onConversationCreated?.(event.conversationId);
             setConversationId(event.conversationId);
             break;
           case 'results': {
@@ -352,9 +353,7 @@ export function ChatPanel({
               message.results.kind !== 'clarify' &&
               !message.streaming &&
               !message.results.loops?.length &&
-              !message.results.trails?.length &&
-              !message.results.routes?.length &&
-              !message.results.geometry && (
+              !message.results.trails?.length && (
                 <div className="notice" data-testid="no-matches">
                   <div className="notice-bar" />
                   <div className="notice-body">

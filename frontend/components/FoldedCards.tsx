@@ -6,9 +6,6 @@ interface Props {
   /** How many show before the fold — the same number the answer prose
    *  narrates (results.answered_count), so text and cards agree. */
   fold: number;
-  /** Fired with the [from, to) range a click just revealed, so the parent can
-   *  fetch what those cards need (geometry) only once they are visible. */
-  onReveal?: (from: number, to: number) => void;
   children: ReactNode;
 }
 
@@ -21,7 +18,7 @@ const STEP = 5;
  * narrates (CARD_RESULT_LIMIT vs ANSWER_RESULT_LIMIT in the backend), and
  * this is the seam between the two.
  */
-export function FoldedCards({ fold, onReveal, children }: Props) {
+export function FoldedCards({ fold, children }: Props) {
   // The total is the children, not a prop beside them: a `count` that could
   // disagree with what is rendered is a "show 3 more of 20" over 12 cards.
   const items = Children.toArray(children);
@@ -37,9 +34,7 @@ export function FoldedCards({ fold, onReveal, children }: Props) {
           type="button"
           className="show-more"
           onClick={() => {
-            const next = Math.min(visible + STEP, count);
-            onReveal?.(visible, next);
-            setVisible(next);
+            setVisible(Math.min(visible + STEP, count));
           }}
         >
           <span>

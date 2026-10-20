@@ -1,9 +1,9 @@
 'use client';
 
-import type { KeyboardEvent } from 'react';
+import { useMemo, type KeyboardEvent } from 'react';
 
 import { SAC_ORDER } from '@/lib/difficulty';
-import { distance, distanceFigure, elevationFigure } from '@/lib/format';
+import { distance, distanceFigure, elevation, elevationFigure } from '@/lib/format';
 import type { LineEntry } from '@/lib/mapTurn';
 import {
   type DrawnProfile,
@@ -89,7 +89,7 @@ export function rideGrade(loop: Loop): Grade {
     const blocked = loop.bike_blocked_m;
     const why =
       blocked != null && blocked > 0
-        ? ` · ${blocked >= 1000 ? `${(blocked / 1000).toFixed(1)} km` : `${Math.round(blocked)} m`} blocked`
+        ? ` · ${distance(blocked)} blocked`
         : '';
     return { rank: 0, code: '✕', title: `Not rideable${why}` };
   }
@@ -115,7 +115,7 @@ export function exigentWarning(loop: Loop): string | null {
   const character = sacRank(loop.sac_scale);
   const exigent = sacRank(loop.sac_max);
   if (exigent === 0 || exigent <= character) return null;
-  return `${SAC_LABEL[loop.sac_max!]!.split(' ')[0]} move`;
+  return `T${exigent} move`;
 }
 
 /** Where the route starts and ends, in the owner's two shapes (2026-09-29):
@@ -328,9 +328,10 @@ function LoopDetail({
   messageId?: string;
   conversationId?: string;
 }) {
-  const series = loop.profile ?? detail?.profile ?? null;
-  const profile: DrawnProfile | null =
-    series && series.distance_m.length >= 2
+  // Memoised so the profile is not rebuilt on every streamed word.
+  const profile = useMemo((): DrawnProfile | null => {
+    const series = loop.profile ?? detail?.profile ?? null;
+    return series && series.distance_m.length >= 2
       ? {
           series,
           spans: loop.spans,
@@ -340,15 +341,16 @@ function LoopDetail({
           quality: loop.profile ? 'ok' : (detail?.profile_quality ?? null),
         }
       : null;
+  }, [loop, detail]);
   // A saved route's profile is still on its way while the detail is; a drawn
   // route never fetches one, so it can only be there or honestly absent.
   const fetching = loop.profile === undefined && detail === undefined;
 
-  const climb = elevationFigure(loop.ascent_m);
-  const descent = elevationFigure(loop.descent_m);
+  const up = elevation(loop.ascent_m);
+  const down = elevation(loop.descent_m);
   const figures: { label: string; value: string }[] = [];
-  if (climb) figures.push({ label: 'up', value: `${climb.value} m` });
-  if (descent) figures.push({ label: 'down', value: `${descent.value} m` });
+  if (up) figures.push({ label: 'up', value: up });
+  if (down) figures.push({ label: 'down', value: down });
   if (loop.highest_m !== null && loop.lowest_m !== null) {
     figures.push({
       label: 'heights',

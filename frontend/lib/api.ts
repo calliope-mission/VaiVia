@@ -130,18 +130,8 @@ function toEvent(name: string, raw: string): ChatStreamEvent | null {
   }
 }
 
-/** Trail geometry for the map, fetched lazily when a trail is selected. */
-export async function fetchTrailGeoJson(trailId: string): Promise<GeoJSON.Feature | null> {
-  const response = await gatewayFetch(`/trails/${encodeURIComponent(trailId)}/geojson`);
-  if (!response.ok) return null;
-  return (await response.json()) as GeoJSON.Feature;
-}
-
-/** Catalogue route geometry for the map.
- *
- * Unlike fetchTrailGeoJson this only swallows a 404. When several loops are
- * drawn at once a silent null on any failure blanks part of the map with no
- * explanation, so anything else throws and the caller decides.
+/** A saved route's geometry for its card map. A 404 is null ("no line");
+ * anything else throws, so the card can say why the map is empty.
  */
 export async function fetchRouteGeoJson(routeId: string): Promise<GeoJSON.Feature | null> {
   const response = await gatewayFetch(`/routes/${encodeURIComponent(routeId)}/geojson`);

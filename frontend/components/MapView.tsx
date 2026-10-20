@@ -161,6 +161,9 @@ export function MapView({ geometry }: Props) {
     // registered on an event that would never fire again — and was silently
     // dropped, forever. idle fires after every render settles.
     else instance.once('idle', draw);
+    return () => {
+      instance.off('idle', draw);
+    };
   }, [geometry]);
 
   // The drawn line's caveat (a multi-piece route served as its longest piece
