@@ -17,7 +17,7 @@ from pathlib import Path
 from vaivia_routes.neo4j_rows import document_rows
 
 from graph.neo4j_client import Neo4jClient
-from graph.query_loader import parse
+from graph.query_loader import templates
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ CYPHER = Path(__file__).resolve().parent.parent / "graph" / "save_route.cypher"
 
 
 def _templates() -> dict[str, str]:
-    return parse(CYPHER.read_text(encoding="utf-8"))
+    return templates(CYPHER)
 
 
 async def save_drawn_route(db: Neo4jClient, document: dict, documents_dir: str) -> None:

@@ -1,7 +1,7 @@
 ---
 status: active
 step: beta-hardening
-next: S5 backend/ on chore/simplify-backend
+next: S6 frontend/ on chore/simplify-frontend
 ---
 
 # Simplify the repo
@@ -38,7 +38,10 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
       ledger blocks; one stale check in `curate/__init__.py`; pack trail share and
       network geometry vectorised (identical output); three SQL rewrites checked
       row for row against the store read-only
-- [ ] S5 `backend/`
+- [x] S5 `backend/`: `_destinations` decodes once (a destination ask spent
+      ~2.7 s re-decoding one column), plan schema built once, place lookup off the
+      event loop, shared trail-search params and hydration, dead code removed;
+      planner output and the model's strict schema byte-identical
 - [ ] S6 `frontend/`
 
 ## Deferred (would change behaviour)
@@ -104,6 +107,27 @@ From S4 (`pipeline/`, owner's call):
 - Not done for lack of a database test: the shared edge-split helper in
   `repair.py`, merged `UPDATE`s in repair and elevation, review-bundle scans,
   memoised `terminal_for_point`, and the notebook profile (would change it).
+
+From S5 (`backend/`, owner's call):
+- Bug: `OpenAIClient._answer_usage` is one value for the whole app, so two
+  answers streaming at once can swap token counts before the ledger reads them.
+  Return usage per call.
+- Bug: `/trails/semantic-search` calls OpenAI embeddings with no quota check;
+  the gateway pre-checks quota for `/chat` only.
+- `scripts/eval_golden.py` re-implements the turn planning and ignores
+  `envelope.reset`; one `plan_turn()` in composer would change eval scores for
+  reset turns.
+- `outing_docs` grows without a per-conversation cap and lives across three
+  files; one `OutingCache` class.
+- Postgres round trips per turn: gather the reads on follow-up turns and make
+  `record_usage` one statement (needs a database test; pool size 5).
+- Delete `scripts/export_osm_extract.py` (GraphHopper) and
+  `scripts/cost_by_commit.py` (not backend); drop `IntentEnvelope`.
+- `OutingIntent.fitness`, `theme`, `refine_from` are never read; removing them
+  changes the prompt schema (re-run `check_intents_live` and the evals).
+- Inline the one-user `route_card` fragment and drop fragment support.
+- Not done: tests share one planner fixture in `conftest.py`; one Postgres
+  `connect()` in `core/pg.py` for the scripts.
 
 ## Decisions
 - S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;

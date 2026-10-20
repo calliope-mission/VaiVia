@@ -22,10 +22,6 @@ class Usage:
     input_tokens: int = 0
     output_tokens: int = 0
 
-    @property
-    def total(self) -> int:
-        return self.input_tokens + self.output_tokens
-
 
 @dataclass
 class PlanResult:
@@ -59,6 +55,8 @@ class OpenAIClient:
         self._intent_model = settings.intent_model
         self._answer_model = settings.answer_model
         self._answer_usage = Usage()
+        # Built once: ~18 ms of event-loop time per turn otherwise.
+        self._plan_schema = to_strict_schema(PlanEnvelope)
 
     async def extract_plan(
         self,
@@ -69,8 +67,6 @@ class OpenAIClient:
         # The standing plan rides in as validated intent JSON — the model sees
         # WHAT is in force so it can emit only the delta; it still cannot name
         # a template or an id, because the envelope schema has nowhere to put one.
-        import json
-
         messages: list[dict[str, str]] = [
             {"role": "system", "content": PLAN_SYSTEM_PROMPT},
             *history,
@@ -91,7 +87,7 @@ class OpenAIClient:
                 "json_schema": {
                     "name": "plan_envelope",
                     "strict": True,
-                    "schema": to_strict_schema(PlanEnvelope),
+                    "schema": self._plan_schema,
                 },
             },
             temperature=0,

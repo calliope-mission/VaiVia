@@ -20,6 +20,7 @@ from api.models import (
     TrailSearchResponse,
     TrailSummary,
 )
+from graph.trails import embedded_trail_count, search_params
 
 logger = logging.getLogger(__name__)
 
@@ -30,20 +31,7 @@ router = APIRouter(prefix="/trails", tags=["trails"])
 async def search_trails(request: TrailSearchRequest, db: DbDep) -> TrailSearchResponse:
     """Structured trail search. Phase 4's TrailSearchIntent maps 1:1 onto this."""
     rows = await db.run_named(
-        "search_trails",
-        activity=request.activity,
-        min_difficulty_level=request.min_difficulty_level,
-        max_difficulty_level=request.max_difficulty_level,
-        min_distance_m=request.min_distance_m,
-        max_distance_m=request.max_distance_m,
-        min_elevation_gain_m=request.min_elevation_gain_m,
-        max_elevation_gain_m=request.max_elevation_gain_m,
-        poi_types=list(request.poi_types),
-        surface_exclusions=list(request.surface_exclusions),
-        season=request.season,
-        exclude_hazards=list(request.exclude_hazards),
-        region=request.region,
-        limit=request.limit,
+        "search_trails", limit=request.limit, **search_params(request)
     )
     trails = [TrailSummary.model_validate(row) for row in rows]
     logger.info("trail search", extra={"results": len(trails)})
@@ -59,10 +47,9 @@ async def semantic_search(
     The user's text is embedded here and passed to the vector index as a
     parameter — it never becomes Cypher. While the index is unpopulated the
     endpoint refuses with 503 rather than returning an empty list, so "not set
-    up yet" can never be mistaken for "no matching trails" (CLAUDE.md).
+    up yet" can never be mistaken for "no matching trails" (docs/decisions.md).
     """
-    status = await db.run_named("count_embedded_trails")
-    embedded = status[0]["embedded"] if status else 0
+    embedded = await embedded_trail_count(db)
     if not embedded:
         raise HTTPException(
             status_code=503,

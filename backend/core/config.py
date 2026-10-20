@@ -19,8 +19,8 @@ class Settings(BaseSettings):
 
     # "minLat,minLon,maxLat,maxLon". This is the INGESTION default and nothing
     # else: what `ingestion.osm_ingest` fetches when given neither --bbox nor
-    # --region, what `scripts.export_osm_extract` cuts the GraphHopper extract
-    # to, and what `scripts.smoke_graph` re-ingests. It is NOT a routing or
+    # --region, what `scripts.export_osm_extract` cuts an extract to, and what
+    # `scripts.smoke_graph` re-ingests. It is NOT a routing or
     # analysis bound. The one GDS projection left (scripts.check_graph_connectivity)
     # takes the graph's own extent via graph/extent.py, because this one holds
     # 31,514 of the graph's 84,137 intersections now that Bergamo is ingested
@@ -70,10 +70,6 @@ class Settings(BaseSettings):
     # the X-Gateway-Secret header, proving it came through the Fastify gateway.
     # Empty disables the check — dev/test only; production refuses to boot.
     gateway_shared_secret: str = ""
-
-    # Routing guardrails
-    snap_radius_m: float = 500.0
-    max_route_distance_m: float = 100_000.0
 
     # LLM
     openai_api_key: str = ""

@@ -17,13 +17,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from chat.intents import ClarifyIntent, OutingIntent
+from core.durations import HIKE_ASCENT_MH, HIKE_FLAT_KMH
 
 # ── Pace (km/h, moving) ──────────────────────────────────────────────────────
 # Base by activity; multiplied by the party factor. Hike matches
 # core/durations.py's calibrated flat rate; bike paces are family-outing
 # paces, not sport paces. The reference case pinned by test_compile.py is
 # ask A: ~3 h for kids on bikes reads as 12–18 km (docs/route-design.md).
-PACE_KMH = {"hike": 4.0, "walk": 3.5, "mtb": 10.0, "bike": 14.0}
+PACE_KMH = {"hike": HIKE_FLAT_KMH, "walk": 3.5, "mtb": 10.0, "bike": 14.0}
 PARTY_PACE_FACTOR = {"solo": 1.1, "adults": 1.0, "kids": 0.36, "small_kids": 0.25}
 
 #: A stated time is an approximation, so the distance it implies is a band.
@@ -33,7 +34,7 @@ DISTANCE_TOLERANCE = 0.20
 # The hike rate is core/durations.py's calibrated 450; wheels climb slower
 # per metre of ascent than legs on these trails. At most half the time out
 # is spent climbing — the other half is the flat and the way down.
-ASCENT_MH = {"hike": 450.0, "walk": 350.0, "mtb": 300.0, "bike": 250.0}
+ASCENT_MH = {"hike": HIKE_ASCENT_MH, "walk": 350.0, "mtb": 300.0, "bike": 250.0}
 PARTY_ASCENT_FACTOR = {"solo": 1.1, "adults": 1.0, "kids": 0.5, "small_kids": 0.3}
 CLIMB_TIME_SHARE = 0.5
 
@@ -117,7 +118,7 @@ class Constraints:
     """What the planner receives: bands, caps and factors — numbers only,
     every one of them minted here."""
 
-    activity: str  # planner cost layer: foot or bike
+    activity: str  # planner cost layer: foot or mtb
     shape: str | None
     days: int
     distance_band_m: tuple[float, float] | None = None
@@ -139,7 +140,6 @@ class Constraints:
     start_mode: str = "any"
     start_name: str | None = None
     max_drive_min: int | None = None
-    car_free: bool = False
     #: The judgements made, in the walker's language — the assumptions strip.
     assumptions: list[str] = field(default_factory=list)
 
@@ -191,24 +191,16 @@ def compile_outing(
         area = intent.area.strip()
         if gazetteer is not None:
             area_entry = find_area(gazetteer, area)
-            if area_entry is None or not area_entry.get("covered"):
-                covered = ", ".join(e["name"] for e in gazetteer if e.get("covered"))
-                return ClarifyIntent(
-                    question=(
-                        f"We do not cover {area} yet — VaiVia knows "
-                        f"{covered}. Want an outing there instead?"
-                    ),
-                    suggestions=[
-                        "a full-day loop in the Orobie",
-                        "a loop in the Grigne",
-                        "a lakeside ride near Lecco",
-                    ],
-                )
-        elif _area_key(area) not in COVERED_AREAS:
+            uncovered = area_entry is None or not area_entry.get("covered")
+            covered = ", ".join(e["name"] for e in gazetteer if e.get("covered"))
+        else:
+            uncovered = _area_key(area) not in COVERED_AREAS
+            covered = COVERAGE_ANSWER
+        if uncovered:
             return ClarifyIntent(
                 question=(
                     f"We do not cover {area} yet — VaiVia knows "
-                    f"{COVERAGE_ANSWER}. Want an outing there instead?"
+                    f"{covered}. Want an outing there instead?"
                 ),
                 suggestions=[
                     "a full-day loop in the Orobie",
@@ -226,7 +218,6 @@ def compile_outing(
         start_mode=intent.start.mode,
         start_name=intent.start.name,
         max_drive_min=intent.start.max_drive_min,
-        car_free=intent.start.car_free,
     )
 
     # Distance: a stated km cap wins; otherwise hours imply a band.
