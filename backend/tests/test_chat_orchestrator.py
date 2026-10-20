@@ -140,6 +140,18 @@ async def test_semantic_theme_composes_with_filters(db, embedder):
     assert results_of(events)["trails"][0]["id"] == TRAIL_ROW["id"]
 
 
+async def test_the_theme_embedding_is_billed_to_the_user(db, embedder):
+    db.when("count_embedded_trails", [{"trails": 3, "embedded": 3}])
+    db.when("semantic_search_trails_filtered", [TRAIL_ROW])
+    orchestrator, _, store = build(
+        db, {"kind": "semantic_theme", "text": "shady forest"}, embedder=embedder
+    )
+    await collect(orchestrator, user_id="u1", message="shady forest")
+    # The stub plan bills 30 + 10, the answer 120 + 40; FakeEmbedder one
+    # token per word.
+    assert await store.tokens_used_today("u1") == (30 + 10) + (120 + 40) + 2
+
+
 async def test_a_theme_ships_only_the_matches_near_the_best_one(db, embedder):
     """The vector index returns its nearest neighbours however distant they are.
 
