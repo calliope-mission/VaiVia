@@ -15,7 +15,10 @@ export PATH="$HOME/bin:$PATH"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 
-log_dir="$(grep -E '^BACKUP_DIR=' prod.env | tail -n1 | cut -d= -f2- | tr -d '\r')"
+ENV_FILE=prod.env
+# shellcheck source=lib.sh
+. infra/lib.sh
+log_dir="$(value BACKUP_DIR)"
 log_dir="${log_dir:-$REPO/backups}"
 mkdir -p "$log_dir"
 

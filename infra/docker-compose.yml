@@ -124,7 +124,7 @@ services:
 
   # The app services (backend, gateway, jobs) run here only in production:
   # their images build from backend/, gateway/ and pipeline/Dockerfile, and
-  # infra/compose.prod.yml adds them (docs/plan.md, Phase 9 D2). In
+  # infra/compose.prod.yml adds them (docs/plans/deploy.md, D2). In
   # development they run on the host (`uv run uvicorn`, `npm run dev`).
 
 networks:
