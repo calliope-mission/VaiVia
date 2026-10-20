@@ -22,6 +22,10 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
       `VaiVia` output style, permissions: PR/merge/tag/release/`supabase db push`
       allowed, `git push` and config edits ask (owner, 2026-10-20).
 - [x] S1 `shared/routes/` (parity 627/627 against the full pack)
+- [x] S1b `shared/routes/` second pass: two-way-only reduction cached per network
+      (mtb strict out-and-back 176 → 35 ms a call), `direction_of` and `draw_to`
+      replace three copies, one test edge factory (parity 627/627). Branch
+      `chore/simplify-shared-routes-2`.
 - [x] D `docs/` (owner, 2026-10-20): every doc checked against the code. `plan.md`
       cut to doctrine (phases live in `docs/plans/`), catalogue-era docs cut to
       what code still cites, README rewritten. Branch `docs/simplify-docs`.
@@ -46,6 +50,16 @@ From S1 (`shared/routes`):
   left alone because route ids hang on it.
 - `assemble()` sums the route length five times; passing `total` down changes
   signatures for little gain.
+
+From S1b (`shared/routes`, owner's call):
+- `neo4j_rows.py` keeps `.get` fallbacks for schema-1.1 documents; drop them only
+  if no stored favourite predates schema 2.0.
+- `score(weights=)`, `ring_points(bearings=)`, `keep_distinct(max_overlap=)` and
+  `Network.route(factor=)` are knobs no caller turns; the docstrings promise them.
+- `invariants.py` (`mini_loops`, `spurs`) has no production caller until F2.
+- `pack.ragged()` is used only by tests; the exporter builds offsets itself.
+- `assemble()` could call `document.graded_share()`, but that rounds to 4 places
+  and changes the card value.
 
 ## Decisions
 - S1: the parity test is the behaviour gate for `shared/routes`. CI skips it;

@@ -19,7 +19,7 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-Coord = tuple[float, float]
+from vaivia_routes.ids import Coord
 
 #: Local equirectangular scale; network.nearest_vertex uses the same metric.
 METRES_PER_DEG_LAT = 111_320.0

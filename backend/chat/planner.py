@@ -27,8 +27,8 @@ from vaivia_routes.assemble import (
 )
 from vaivia_routes.destinations import Destination, crow_band, rank, route_name
 from vaivia_routes.document import SAC_ORDER, Span, build_document, dominant, shares
-from vaivia_routes.draw import draw_loop, draw_out_and_back, draw_strict_out_and_back
-from vaivia_routes.ids import DIRECTED_SHAPES, forward_is_stored, route_id
+from vaivia_routes.draw import draw_loop, draw_to
+from vaivia_routes.ids import direction_of, route_id
 from vaivia_routes.loops import keep_distinct
 from vaivia_routes.network import Network
 from vaivia_routes.pack import Pack
@@ -198,12 +198,7 @@ def plan_outing(
                     out.counts.get("no destination of the wanted kind in reach", 0) + 1
                 )
             for destination in pool:
-                draw = (
-                    draw_strict_out_and_back
-                    if shape == "out_and_back"
-                    else draw_out_and_back
-                )
-                walked = draw(net, vertex, destination.vertex_id)
+                walked = draw_to(net, vertex, destination.vertex_id, shape)
                 _collect(
                     candidates,
                     out.counts,
@@ -719,9 +714,7 @@ def _build_document(
 ) -> dict:
     facts: Assembled = entry["facts"]
     destination: Destination | None = entry["destination"]
-    direction = None
-    if shape in DIRECTED_SHAPES:
-        direction = "fwd" if forward_is_stored(facts.coords) else "rev"
+    direction = direction_of(facts.coords, shape)
     rid = route_id([facts.coords], shape, direction or "fwd")
 
     lons = [x for x, _y in facts.coords]

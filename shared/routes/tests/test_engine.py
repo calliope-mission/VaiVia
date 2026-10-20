@@ -4,10 +4,11 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from factories import edge
 from test_pack import synthetic
 
 from vaivia_routes import pack
-from vaivia_routes.assemble import WalkedEdge, assemble, assert_connected
+from vaivia_routes.assemble import assemble, assert_connected
 from vaivia_routes.draw import draw_loop, draw_strict_out_and_back
 from vaivia_routes.invariants import mini_loops, spurs
 from vaivia_routes.network import Network
@@ -92,58 +93,54 @@ def test_a_loop_draws_over_the_fixture_pack():
         pytest.fail("no seed drew a loop from the fixture's first start")
 
 
-def we(edge_id: int, forward: bool, source: int, target: int) -> WalkedEdge:
-    return WalkedEdge(
-        edge_id=edge_id,
-        forward=forward,
-        length_m=100.0,
-        coords=[(0.0, 0.0), (1.0, 1.0)],
-        profile_m=None,
-        ascent_m=0.0,
-        descent_m=0.0,
-        surface=None,
-        sac_scale=None,
-        mtb_scale=None,
-        highway=None,
-        routable_bike=True,
-        source=source,
-        target=target,
-    )
-
-
 def test_assert_connected_names_the_hole():
-    good = [we(1, True, 0, 1), we(2, True, 1, 2), we(3, False, 3, 2)]
+    good = [
+        edge(1, True, source=0, target=1),
+        edge(2, True, source=1, target=2),
+        edge(3, False, source=3, target=2),
+    ]
     assert_connected(good)
     with pytest.raises(ValueError, match="step 1"):
-        assert_connected([we(1, True, 0, 1), we(2, True, 5, 6)])
+        assert_connected(
+            [edge(1, True, source=0, target=1), edge(2, True, source=5, target=6)]
+        )
 
 
 def test_mini_loop_found_but_the_walks_own_closure_is_not():
     # 0→1→2→1 within 300 m: the walk returns to 1 — a mini loop
-    walk = [we(1, True, 0, 1), we(2, True, 1, 2), we(3, True, 2, 1), we(4, True, 1, 3)]
+    walk = [
+        edge(1, True, source=0, target=1),
+        edge(2, True, source=1, target=2),
+        edge(3, True, source=2, target=1),
+        edge(4, True, source=1, target=3),
+    ]
     assert mini_loops(walk, within_m=300.0) == [(1, 2, 200.0)]
     assert mini_loops(walk, within_m=150.0) == []
     # a whole loop closing at its start is not a finding
-    closure = [we(1, True, 0, 1), we(2, True, 1, 2), we(3, True, 2, 0)]
+    closure = [
+        edge(1, True, source=0, target=1),
+        edge(2, True, source=1, target=2),
+        edge(3, True, source=2, target=0),
+    ]
     assert mini_loops(closure, within_m=1e9) == []
 
 
 def test_spur_is_the_grown_palindrome():
     # out 1,2,3 then straight back 3,2 then away: spur is steps 1..4
     walk = [
-        we(1, True, 0, 1),
-        we(2, True, 1, 2),
-        we(3, True, 2, 3),
-        we(3, False, 2, 3),
-        we(2, False, 1, 2),
-        we(9, True, 1, 9),
+        edge(1, True, source=0, target=1),
+        edge(2, True, source=1, target=2),
+        edge(3, True, source=2, target=3),
+        edge(3, False, source=2, target=3),
+        edge(2, False, source=1, target=2),
+        edge(9, True, source=1, target=9),
     ]
     assert spurs(walk) == [(1, 4, 400.0)]
     # an out-and-back is one big palindrome — the caller exempts the shape
     strict = [
-        we(1, True, 0, 1),
-        we(2, True, 1, 2),
-        we(2, False, 1, 2),
-        we(1, False, 0, 1),
+        edge(1, True, source=0, target=1),
+        edge(2, True, source=1, target=2),
+        edge(2, False, source=1, target=2),
+        edge(1, False, source=0, target=1),
     ]
     assert spurs(strict) == [(0, 3, 400.0)]
