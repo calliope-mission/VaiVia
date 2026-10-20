@@ -74,7 +74,7 @@ from chat.composer import (
     standing_dump,
     standing_load,
 )
-from chat.llm import OpenAIClient, results_to_json
+from chat.llm import OpenAIClient, Usage, results_to_json
 from chat.orchestrator import ChatOrchestrator, _answer_view  # noqa: SLF001
 from chat.planner import card_facts
 from chat.sanitize import find_link
@@ -449,7 +449,7 @@ async def main() -> None:
                     [
                         chunk
                         async for chunk in client.stream_answer(
-                            turns[-1], results_to_json(view), []
+                            turns[-1], results_to_json(view), [], Usage()
                         )
                     ]
                 )

@@ -91,10 +91,9 @@ class UnusableLLM:
     ) -> Any:
         raise AssertionError("test reached the real LLM seam; inject a stub")
 
-    async def stream_answer(self, message: Any, results_json: Any, history: Any) -> Any:
-        raise AssertionError("test reached the real LLM seam; inject a stub")
-
-    def last_answer_usage(self) -> Any:
+    async def stream_answer(
+        self, message: Any, results_json: Any, history: Any, usage: Any
+    ) -> Any:
         raise AssertionError("test reached the real LLM seam; inject a stub")
 
 
@@ -123,14 +122,18 @@ def client(db: FakeDb, embedder: FakeEmbedder) -> TestClient:
     # live local stack, and a test suite must never write real favorites.
     from api.routes.favorites import InMemoryFavorites
     from api.routes.feedback import InMemoryFeedback
+    from chat.store import InMemoryStore
 
     app.state.favorites = InMemoryFavorites()
     app.state.feedback = InMemoryFeedback()
+    # The usage ledger too: /trails/semantic-search reads the daily cap.
+    app.state.store = InMemoryStore()
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
     app.state.favorites = None
     app.state.feedback = None
+    app.state.store = None
 
 
 TRAIL_ROW = {

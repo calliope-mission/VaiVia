@@ -152,6 +152,15 @@ class QuotaExceeded(Exception):
         self.limit = limit
 
 
+async def check_quota(store: ConversationStore, user_id: str) -> None:
+    """Refuse before any OpenAI call once the user's daily cap is spent
+    (docs/decisions.md). Every endpoint that calls OpenAI runs this first."""
+    limit = get_settings().daily_token_quota_per_user
+    used = await store.tokens_used_today(user_id)
+    if used >= limit:
+        raise QuotaExceeded(used, limit)
+
+
 class ChatOrchestrator:
     def __init__(
         self,
@@ -188,9 +197,7 @@ class ChatOrchestrator:
         # redraws, deterministically.
         settings = get_settings()
 
-        used = await self._store.tokens_used_today(user_id)
-        if used >= settings.daily_token_quota_per_user:
-            raise QuotaExceeded(used, settings.daily_token_quota_per_user)
+        await check_quota(self._store, user_id)
 
         conversation_id = await self._store.ensure_conversation(
             conversation_id, user_id
@@ -285,6 +292,9 @@ class ChatOrchestrator:
         turn_clarify = plan.is_clarify or "clarification" in results
 
         answer_parts: list[str] = []
+        # This turn's own record: a clarify or a chip spends nothing, so it
+        # stays at zero; the answer stream fills it.
+        answer_usage = Usage()
         if turn_clarify:
             question = (
                 plan.clarify.question if plan.is_clarify else results["clarification"]
@@ -306,7 +316,10 @@ class ChatOrchestrator:
             # a domain no result comes from (chat/sanitize.py).
             async for delta in strip_links_stream(
                 self._llm.stream_answer(
-                    message, results_to_json(_answer_view(results)), history
+                    message,
+                    results_to_json(_answer_view(results)),
+                    history,
+                    answer_usage,
                 )
             ):
                 answer_parts.append(delta)
@@ -328,11 +341,6 @@ class ChatOrchestrator:
             result_refs=refs,
         )
 
-        answer_usage = (
-            self._llm.last_answer_usage()
-            if not (turn_clarify or chip is not None)
-            else Usage()
-        )
         total_in = plan_usage.input_tokens + answer_usage.input_tokens
         total_out = plan_usage.output_tokens + answer_usage.output_tokens
         await self._store.record_usage(
