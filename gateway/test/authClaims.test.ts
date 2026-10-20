@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 
 import {
+  bearer,
   buildTestApp,
   makeKeys,
   signToken,
@@ -36,7 +37,7 @@ async function getTrails(token: string) {
   return app.inject({
     method: 'GET',
     url: '/trails',
-    headers: { authorization: `Bearer ${token}` },
+    headers: bearer(token),
   });
 }
 
