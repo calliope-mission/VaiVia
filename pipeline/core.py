@@ -14,7 +14,7 @@ import psycopg
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
-# The working CRS pair (docs/plan.md): geometry is stored in 4326; length,
+# The working CRS pair: geometry is stored in 4326; length,
 # buffer and area computations happen in UTM 32N.
 CRS_STORAGE = 4326
 CRS_METRIC = 32632

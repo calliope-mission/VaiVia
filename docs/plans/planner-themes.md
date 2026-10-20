@@ -4,68 +4,53 @@ step: planner-themes
 next: F5, the sentiero planner theme (spine discount on the pack cost columns)
 ---
 
-# Phase 10 — Route factory v2 (drafted 2026-08-28; partly superseded 2026-09-02)
+# Phase 10 — Planner themes (drafted 2026-08-28; rewritten for the pack planner 2026-10-20)
 
-**Phase 12 supersedes this phase as catalogue generation.** F0 (recipe registry, labels, delete-by-recipe), F3 (short loops) and F4 (summit out-and-back) are not built: an on-demand planner draws the short loop or the summit route when asked, from the same rules, and there is no set to label or delete. What survives, relocated: F1's connectivity invariant and `urban_run_max_m`, and F2's `mini_loop` / `spur` / `parallel_go_and_back` rules become **planner invariants** in the shared package (Phase 12 slice 2; decision 1 in `docs/route-design.md` — they are what replaces the QGIS review for a route a user sees seconds after asking). F5 *sentiero* becomes a planner theme (a spine discount on the pack's cost columns) after slice 4. F6 urban areas and F7's `paved()` classification feed the pack (`edge_urban_m`, surface codes) and stay useful as pipeline work. The recipe and review tables below are kept as the record of the rules and tolerances; read them as planner constraints, not as a factory.
+Phase 12 replaced the catalogue factory this phase first planned. F0 (recipe registry),
+F3 (short loops) and F4 (summit out-and-back) are dropped: the pack planner draws those
+on demand. What survives is planner rules and themes in `shared/routes/` and pipeline
+work that feeds the pack. The catalogue-era recipe tables and migration numbers are in
+git history.
 
-v1, in the code (`pipeline/draw/`): six families are six `draw.generate` invocations (`--shape` × `--activity`); persistence replaces per `(activity, shape)` and ignores `--region` (a Bergamo rerun deletes Lecco); a run's parameters live in `provenance.build_run` under its `run_id`, but nothing on the route row survives across runs to name the set that drew it; the only gate is `_rejected()` over `Assembled` scalars, so a mini-loop (distinct edges, retrace 0) and a go-and-back on a parallel street (different edge ids) both pass; the same-ground fold is counted only in aggregate (`kept − routes`, `generate.py:712-716`) — not per recipe, and not which row absorbed the candidate; `assemble.concatenate` emits a jumping line on a hole while `draw/emit.py` hard-codes `pieces=1`. Phase 7's P7 (custom routes) and P8 (direction documents) stay open beside this phase.
+Every rule ships detect-only first; its verdict is switched on after the tolerance is
+read from a measured distribution and examples are opened in QGIS
+(`docs/decisions.md`, Pipeline). Every drop is counted.
 
-Locked (owner, 2026-08-28): five parametrised kinds; every route labelled with the recipe that built it so a bad set deletes wholesale; a review stage that rejects or modifies candidates, rules open; urban areas as polygons. No new `shape`/`kind` enum value and no schema release: `provenance.generation` is open by design (`route-document.schema.json`), `kind` stays `generated` (`export/document.py::PUBLISHED_KINDS`).
+## Review rules (planner invariants)
 
-| Decision | Choice |
-|---|---|
-| Recipe | Frozen dataclass `draw/recipes.py::Recipe`: `name, version, activity, shape, start_classes, min_anchors, min_urban_area_m2, car_free_only, destination_kinds, named_only, distances, one_way_band_m, total_band_m, max_sac_exigent, max_ascent_m, max_retrace, max_urban_share, max_urban_run_m, review_rules`. `REGISTRY: dict[str, Recipe]`; the six legacy families are the entries `legacy-<activity>-<shape>@0` carrying today's constants (`OUT_AND_BACK_ONE_WAY_M`, `TOTAL_BAND_M`; destination no band), so the first v2 run reproduces the catalogue and replaces the backfilled rows. CLI becomes `--recipe <name>`; only run scope stays free (`--starts --seeds --keep --region --dry-run --emit`) *(recommended)*. |
-| Label | `catalogue.route.recipe = '<name>@<version>'` + `parameters jsonb` (the resolved set + `builder: draw.generate/<BUILDER_VERSION>`). `tests/test_recipes.py` pins `sha256(parameters)` per label in a fixture: a parameter edit OR a builder bump without a version bump fails the build, so the label always IS parameter set + builder. |
-| Replace *(recommended)* | A scoped run (`--region R`) replaces `recipe AND scope = R`; an unscoped run replaces `recipe` across every scope. `--delete-recipe <label> [--scope R] [--dry-run]` deletes the same way, counts first, writes a `build_run` row, prints the two follow-ups (emit removes what its manifest lists plus the legacy `generated-*` files; Neo4j is wiped on reload by `export.neo4j_load`). Older versions of a name stay until deleted. |
-| Review stage | `draw/review.py`, pure over `list[WalkedEdge]` + `Recipe`: `Keep \| Reject(rule) \| Modify(sequence, rule, note)`. Order, extracted into a pure `finish()` at the `assemble → _rejected → candidate` seam of `generate.main`: draw → modify rules → `assert_connected` → `assemble` → `_rejected(facts, recipe)` → reject rules → candidate → `keep_distinct` → mint. The id is minted last because a modification moves the coords. |
-| Surfaces *(recommended)* | Written only on a real run under the draw `run_id` (`--dry-run` returns before the `build_run` insert; `qa.finding.run_id` is a NOT NULL FK). Reject → `qa.finding` rule `review_<rule>`, `geom` = the candidate line. Modify → `qa.fix`, `target = <run_id>:<start_vertex>:<target_m>:<seed>` (no route_id yet), whole line before/after (`topology/repair.py::_fix` pattern). Views: one `qa.v_review_<rule>` per finding rule (the `qa.v_gap_dangle_*` pattern) and one `qa.v_review_fix` styled by `rule`. `qa.latest_run` is frozen topology-only, so these scope on the latest `stage = 'draw'` run inline. `provenance.generation.recipe` and `.review` in the document; no new quality warning: a rejected candidate is not emitted, a modified one is a clean route. |
-| Tolerances | `--review-measure`: every rule detect-only, the distribution printed, exit, nothing written (the `topology.qa --measure` posture). The number lands in the recipe. |
-| Urban | `source_map.urban_area (urban_area_id, name, area_m2, regions, geom, run_id)`: `ST_Dump` of the residential union BEFORE the subdivide `curate/urban.py` already builds; `name` = the largest named constituent polygon's, else NULL. The measure stays per edge (`edge.urban_m`, bimodal); the new route number `urban_run_max_m` — longest contiguous INTERIOR urban run (touching neither end), pure over `WalkedEdge.urban_m`, None when any is None — goes on `Assembled` with its cap in `_rejected`, a stated limit like the bands. "City" = `area_m2 >= recipe.min_urban_area_m2` (cuts measured, `size_class`) *(recommended)*; hamlets stay valid `settlement` starts. |
-
-## The recipes (choices marked *(recommended)* await ratification)
-
-| recipe | activity | shape | starts | top / destination | band (stated) | caps | name |
-|---|---|---|---|---|---|---|---|
-| `short-loop@1` | foot | loop | `settlement`, `urban_exit`; `min_anchors 1` | — | total 2–5 km | urban run ≤ 1 km; `mini_loop` | none |
-| `summit@1` | foot | out_and_back (strict, `draw_strict_out_and_back`) | today's `STARTS` | `peak`, `viewpoint`, `hut`, named only *(recommended)* | one-way 2–20 km | exigent grade per recipe | "To <place>" (`destinations.route_name`) |
-| `sentiero@1` | foot only | out_and_back, strict *(recommended: `destination` dilutes the sentiero; a one-way `traverse` needs a schema minor, `route_shape_check`, `DIRECTED_SHAPES` and Phase 7 P8 first)* | a `qa.v_start` vertex on the spine, else the nearest within a measured network distance | the spine's far end | total 4–40 km | `spine_share` ≥ floor (measured) | relation `ref` + `name` (`staging.osm_relation.tags`) |
-| `city-escape@1` | foot | loop | `urban_exit` of ONE `urban_area` with `area_m2 >= min_urban_area_m2` | — | total 4–15 km | urban run ≤ 1 km; `max_urban_share` 0.3 | `identity.from` = the area's name when it has one |
-| `road-up-trail-down@1` | mtb | loop, two legs (+ optional paved leg home) | `place.source = 'urban_exit'` rows whose way out is a road, read regardless of `is_start` *(recommended: `anchors.urban_exit_verdict` rejects roads today)* | highest `vertex.elevation_m` in the crow band over bike edges, ranked by climb *(recommended: a climb, not a place)* | total 10–25 km, ascent ≥ 300 m *(recommended opening band)* | climb-leg paved share ≥ p, descent-leg unpaved share ≥ q, measured first | none |
-
-`sentiero` mechanics: spine = the relation's edges in `source_map.edge_route` ordered by `(member_index, piece_index)`, longest piece of the `ST_LineMerge` (`qa.v_route.pieces`). `edges_sql()` takes `{edge_id: factor}` (today one `penalised` set × 3.0): spine edges discounted, so the router prefers the sentiero without being forced across a gap; a `-1` arc is never resurrected; the fixed-template-plus-integer-ids rule stays — a factor is a float literal, never text. `spine_share` = metres on spine edges / total. `identity.ref` is None today and `name` only for destination rows; sentiero fills both from the relation, `osm_relation_id` stays null, `rel_id` under `generation.spine` — the document is drawn over the relation, it is not the relation. Counts: relations attempted / drawn / rejected by reason.
-
-## The review stage — candidate rules (OPEN until built)
-
-| rule | detects (walked sequence) | verdict | tolerance |
+| rule | detects (walked sequence) | verdict once measured | tolerance |
 |---|---|---|---|
-| `mini_loop` | the walk returns to a vertex visited < L m earlier | **modify**: excise `[i+1..j]`; both ends are one vertex so connectivity holds by construction | L from `--review-measure` |
-| `parallel_go_and_back` | sub-walk a→b in urban fabric, crow(a,b) < d, walked ≫ crow, thin enclosed area | **detect-only** in F2; **reject** once the distribution is read; a re-routing repair is a later item | d, t |
-| `spur` | palindromic sub-sequence inside a loop whose tip is not the destination and has no place within `PLACES_M` | **modify**: excise; exempt for `out_and_back` (the whole walk is the palindrome, `assemble.strict_return`) | max spur m |
-
-Invariants for every rule:
-- **Connectivity.** Consecutive walked end = next walked start. `WalkedEdge` gains `source`/`target` (`EDGE_DETAILS` already fetches them; `walked_sequence` discards them today). A violation raises before anything persists; `emit.py` derives `pieces` from the stored sequence.
-- **Modify before mint.** A modification re-runs assemble and `_rejected`; rules are pure functions of (sequence, recipe), so the same ask draws the same route.
-- **Every drop and fold counted.** `rejections` gains `review:<rule>`; fixes per rule; folds per recipe; all into `build_run.counts`. `--dry-run` prints, writes nothing. Score stays descriptive (`assemble.score`, `metadata-rules.md`).
-- **Look before repairing.** A rule ships detect-only first; its verdict is switched on after the tolerance is read from the distribution and examples opened in QGIS.
+| `mini_loop` | the walk returns to a vertex visited < L m earlier | excise `[i+1..j]`; both ends are one vertex, so the walk stays connected | L |
+| `spur` | a palindromic sub-sequence inside a loop whose tip is not the destination and has no place nearby | excise; exempt for strict out-and-back | max spur m |
+| `parallel_go_and_back` | sub-walk a→b in urban fabric, crow(a,b) < d, walked ≫ crow | reject | d, t |
 
 ## Checklist
 
-One migration per branch, numbered in landing order; each recreates `qa.v_draw` whole (DROP+CREATE) and adds its columns to `review_bundle.LAYERS` `draw` (it selects by name); each ends with `export.review_bundle` refreshed and `review/REVIEW.md` naming the round's ask.
+- [ ] F1 rest — `urban_run_max_m`: the longest urban stretch along the walk, with a cap
+  in the planner's rejections. `assert_connected` is done (`assemble.py`, called in
+  `backend/chat/planner.py`). Tests: "an urban run is measured along the walk, not
+  summed"; "absent is not zero".
+- [ ] F2 rest — measure the `mini_loops` / `spurs` tolerances
+  (`shared/routes/vaivia_routes/invariants.py`, detect-only today and not called by the
+  planner), wire them in, then switch them from detect to excise. `parallel_go_and_back`
+  is not built.
+- [ ] F5 sentiero theme — spine = the relation's edges in `source_map.edge_route`,
+  ordered by `(member_index, piece_index)`. Discount spine edges in the pack's cost
+  columns, so the planner prefers the sentiero without being forced across a gap; a
+  forbidden (−1) arc is never made legal. `spine_share` = metres on spine edges / total.
+  Measure the discount, the minimum `spine_share` and the start distance first. Identity
+  (`ref`, name) comes from the relation; the document is drawn over the relation, it is
+  not the relation. Success: how many of the 302 withdrawn named routes answer again
+  (`docs/route-document.md`).
+- [ ] F6 urban areas — `source_map.urban_area` from `curate/urban.py`'s pre-subdivide
+  union, named by its largest named constituent; `place.urban_area_id` on urban exits.
+  For "start outside the city" asks.
+- [ ] F7 `paved(highway, surface)` — one pure surface classification beside
+  `load/legality.py` (`qa.surface_class`'s groups, highway fallback for untagged edges),
+  for road-up / trail-down MTB loops: climb with unpaved penalised, descend with paved
+  penalised, per-leg shares, floors measured first.
+- [ ] No-asphalt literal — "no asphalt" means at most 5% (`docs/decisions.md`); the
+  planner caps it at 10% today (`SURFACE_SHARE_CAP`, `backend/chat/compile.py`). The
+  evals plan pins the band once this lands. Owner: not now (2026-10-19).
 
-- [ ] F0 `feat/recipe-registry` — `draw/recipes.py`; `generate.py` `--recipe`, replace per recipe/scope as above, `recipe`/`scope`/`parameters` on the row and the label in `build_run.parameters`, folds counted; band gates in `_rejected` move onto `recipe.one_way_band_m`/`total_band_m` (F3's 2–5 km is impossible while `TOTAL_BAND_M` is a constant); `--delete-recipe`; `sql/v2/0010_route_recipe.sql`: `recipe text`, `scope text`, `parameters jsonb`, idempotent backfill `legacy-<activity>-<shape>@0 WHERE recipe IS NULL`, index `(recipe, scope)`, `qa.v_draw` + `recipe`; `emit.py` `generation.recipe`; `tests/test_recipes.py` (digest per label incl. builder, activity in `EDGES_BASE`, shape in the enum, bands ordered, every backfill label is a registry key, the six legacy entries reproduce today's bands; `_rejected` gets its first test — none names it today). Docs: `pipeline/README.md` "Generating routes", `docs/route-document.md` provenance, `pipeline/docs/metadata-rules.md` "The parametric factory", `docs/fragilities.md` #18: delete-by-recipe leaves Neo4j and `review/routes/` stale until reload/emit; on the server that reload is `publish-catalogue.sh` (Phase 9 D4), whose count-mismatch guard is what protects a multi-run catalogue.
-- [ ] F1 `feat/walked-topology` — `WalkedEdge.source/target` (default None; both `edge()` factories in `shared/routes/tests/test_draw.py` untouched); `assemble.assert_connected()`, `urban_run_max_m()` on `Assembled`, cap in `_rejected`, `legs(sequence, cut)`; `generate.py` asserts before assemble; `emit.py` derives `pieces`; `0011_urban_run.sql`: `route.urban_run_max_m` + `urban_run_class` (cuts measured). Tests as sentences: "a hole in the sequence fails the invariant", "an urban run is measured along the walk, not summed", "absent is not zero".
-- [ ] F2 `feat/draw-review` — `draw/review.py`, `review(sequence, recipe) -> Reviewed`, pure `finish()`; `--review-measure`; `0012_review.sql`: `qa.v_review_mini_loop`, `qa.v_review_parallel_go_and_back`, `qa.v_review_spur`, `qa.v_review_fix`, `qa.v_draw.review_class` (`0 untouched / 1 modified / 9 not reviewed`); bundle layers + `FIELD_NOTES`; `generation.review`. Ships `mini_loop` detect-only, then modify once L is measured; `parallel_go_and_back` and `spur` detect-only. REVIEW.md ask: open the three finding layers, does each excision remove what a walker would call a detour? `tests/test_review.py`: "a mini loop is excised and the walk stays connected", "a spur to the destination is kept", "a strict out-and-back is not a spur", "a modification changes the coords before the id is minted", "every reject is counted under its rule". `metadata-rules.md` gains the review stage (seam, verdicts, invariants, rule table marked open).
-- [ ] F3 `feat/short-loops` — `short-loop@1`; the `STARTS` gate `anchors >= 2 OR car_free` becomes `recipe.min_anchors`; `loops.RING_SHARE` (calibrated on 5–15 km asks) re-measured at 2–5 km; regenerate both provinces; then E0's `scripts.eval_golden --graph --only g27,g49` pins them (they carry no `expect_loops` yet, `golden_questions.json:262-273`, `:480-491`; E1 checks first whether today's 66 sub-18 km Lecco loops already answer). Supersedes the handoff "short hike loops near Lecco" next-step.
-- [ ] F4 `feat/summit-out-and-back` — `summit@1`: `destination_pool()` takes `recipe.destination_kinds` (the SQL already takes `kinds`) and `named_only` as a null-idiom parameter; `--max-retrace` ignored for the shape becomes the recipe not setting it.
-- [ ] F5 `feat/along-sentiero` — `SPINE` query; `edges_sql` factor map; `0013_route_spine.sql`: `route.rel_id`, `spine_share` + `spine_class`; `generation.spine`; `--review-measure` first for the discount, the floor and the start-snap distance; identity from the relation; counts. REVIEW.md ask: colour by `spine_class`, where does the router leave the sentiero and why. Success measure: how many of the 302 withdrawn names answer again (`docs/route-document.md`); golden `--graph` after. Decides and supersedes the handoff "how the named CAI sentieri come back" next-step (generate along the relations, not re-admit mapped routes). Tests: `spine_share` pure; a discount never turns a forbidden arc legal.
-- [ ] F6 `feat/urban-areas` — `0014_urban_area.sql`: `source_map.urban_area` written by `curate/urban.py` from the pre-subdivide union (replaced per run, like `place`), `qa.v_urban_area` with `size_class` (cuts measured); `place.urban_area_id` on urban exits (`URBAN_EXITS` in `curate/places.py`), rewritten by `curate.places` after every `curate.urban` run or it dangles; `city-escape@1`; `identity.from`. Tests: an unnamed area gives no name; the largest named constituent names a merged area. `metadata-rules.md`: the layer and the city rule. The run cap works without polygons; polygons add identity, the start set and the layer.
-- [ ] F7 `feat/bike-road-up-trail-down` — pure `paved(highway, surface)` beside `load/legality.py` (`qa.surface_class`'s groups, highway fallback for the untagged), applied in Python to one per-run fetch of `(edge_id, highway, surface)` over `routable_bike` — no view change, the ids feed the factor map; leg 1 start → top with unpaved penalised, leg 2 top → start with paved and walked penalised, optional leg 3 home; per-leg shares via `legs()`, untagged metres reported on neither side; rejects on the two floors, measured first; `0015_bike_legs.sql`: `route.climb_paved_share`, `descent_unpaved_share` + `climb_surface_class`, `descent_surface_class`. `metadata-rules.md`: the fallback table and the urban-exit-onto-road exception. Tests: both shares swap when an edge is walked backwards; the fallback never overrides a surface tag.
-
-Not changed by this phase: the shape and kind enums (`0009`), `PUBLISHED_KINDS`, schema 2.1, the id rule (`pipeline/ids.py`), the emit drift guard, the LLM boundary.
-
-Verification per branch: pipeline tests pure; one full regeneration per recipe over both provinces; `scripts.audit_catalogue_documents` clean; `export.review_bundle` refreshed; `neo4j_load` wipe-and-reload after any delete-by-recipe; golden eval `--graph` after F3 and F5.
-
-## Carried over (2026-10-08)
-
-- The named CAI sentieri return as the F5 planner theme — the honest option over re-admitting mapped routes.
-- `mini_loop` / `spur` are detect-only with tolerance as a parameter; the tolerance is not measured yet (F2's own rule).
+New PostGIS migrations take the next free number in `pipeline/sql/v2/`.

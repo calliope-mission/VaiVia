@@ -4,7 +4,7 @@ Produces ordered (:Trail)-[:COMPOSED_OF {seq, match_confidence}]->(:Segment)
 rows. Pure functions — no I/O — so precision is unit-testable on synthetic
 fixtures (docs/fragilities.md #1 and #2).
 
-Rules (owner-ratified, see docs/plan.md):
+Rules (owner-ratified):
   * A segment matches a trail when the MEAN distance of its vertices to the
     trail polyline is <= SPATIAL_MATCH_THRESHOLD_M and the segment's
     highway_type is compatible with the trail's activity.

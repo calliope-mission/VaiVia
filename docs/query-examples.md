@@ -1,6 +1,10 @@
 # Query Examples — Cypher Cookbook
 
-All queries run against the schema defined in [`graph/schema.cypher`](../graph/schema.cypher).
+Hand-written examples for ad-hoc queries in the Neo4j browser, against
+[`backend/graph/schema.cypher`](../backend/graph/schema.cypher). They are not what the
+app runs: its templates are in `backend/graph/queries.cypher`. `(:Trail)` is empty in
+production (only the synthetic fixture fills it), and routes are drawn over the pack,
+not in the graph, so the trail and routing examples run against the test fixture only.
 
 ---
 
@@ -166,7 +170,7 @@ check in `scripts.check_graph_connectivity`, over `graph_project_routing` /
 
 ---
 
-## Semantic Search (Phase 3 — Vector)
+## Semantic Search (vector)
 
 Once description embeddings are populated:
 

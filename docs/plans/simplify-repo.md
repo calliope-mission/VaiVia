@@ -22,6 +22,9 @@ The roadmap step is provisional (`beta-hardening`); the owner places it.
       `VaiVia` output style, permissions: PR/merge/tag/release/`supabase db push`
       allowed, `git push` and config edits ask (owner, 2026-10-20).
 - [x] S1 `shared/routes/` (parity 627/627 against the full pack)
+- [x] D `docs/` (owner, 2026-10-20): every doc checked against the code. `plan.md`
+      cut to doctrine (phases live in `docs/plans/`), catalogue-era docs cut to
+      what code still cites, README rewritten. Branch `docs/simplify-docs`.
 - [ ] S2 `infra/`
 - [ ] S3 `gateway/`
 - [ ] S4 `pipeline/`

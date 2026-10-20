@@ -1,14 +1,14 @@
 # Deploy runbook
 
 How VaiVia runs outside the dev stack. The decisions and their reasons are in
-`docs/plan.md` ("Deploy strategy", Phase 9); this file is the commands.
+`docs/plan.md` ("Deploy strategy"); progress is in `docs/plans/deploy.md`. This
+file is the commands.
 
 ```
-browser ──▶ Cloudflare Pages            static frontend (frontend/out)
-        ──▶ Supabase (hosted)           sign-in, chat history, quotas
-        ──▶ front door ──▶ gateway ──▶ backend ──▶ neo4j
-                                          │          postgis ◀── jobs (pipeline)
-            caddy | tunnel | tunnel-quick   └── pack + documents (host dirs)
+browser ──▶ vaivia.dev       Cloudflare Pages, static frontend (frontend/out), built from main
+        ──▶ auth.vaivia.dev  tunnel ──▶ local Supabase Auth (sign-in paths only)
+        ──▶ api.vaivia.dev   tunnel ──▶ gateway ──▶ backend ──▶ neo4j, Supabase Postgres
+                                                      └── pack + saved documents (host dirs)
 ```
 
 One compose project, two files: `infra/docker-compose.yml` (neo4j, postgis —
@@ -18,8 +18,8 @@ doors). The **front door** is a profile, chosen by `FRONT_DOOR` in the env file:
 | `FRONT_DOOR` | What | When |
 |---|---|---|
 | `caddy` | Caddy on 80/443 for `SITE_ADDRESS`, automatic TLS | a server with a domain; or `localhost` for a laptop check |
-| `tunnel-quick` | Cloudflare quick tunnel: random `https://*.trycloudflare.com`, no account, no open ports | **the laptop beta**, before there is a domain |
-| `tunnel` | a named Cloudflare Tunnel (`CLOUDFLARE_TUNNEL_TOKEN`) at `api.<domain>` | once the domain is on Cloudflare — laptop or server |
+| `tunnel` | the named Cloudflare Tunnel `vaivia-laptop` (`CLOUDFLARE_TUNNEL_TOKEN`) | **today**: the laptop on vaivia.dev (section 2) |
+| `tunnel-quick` | a random `https://*.trycloudflare.com` address, no account | the old laptop beta; only for a test without the domain |
 
 Everything secret lives in **one env file** (template: `infra/prod.env.example`),
 never in the repo, an image or CI.
@@ -49,8 +49,8 @@ VAIVIA_HOME=. COMPOSE_DIR=infra VAIVIA_ENV_FILE=~/vaivia-local.env \
 curl -k https://localhost:8443/healthz             # {"status":"ok","database":"up","pack":"…"}
 ```
 
-`DATABASE_URL` is either the hosted Supabase or, with `infra/compose.laptop.yml`
-added, the local one by container name (section 2): the backend encrypts every
+`DATABASE_URL` is the local Supabase by container name, with
+`infra/compose.laptop.yml` added (section 2). The backend encrypts every
 Postgres connection except loopback and single-label Docker names
 (`backend/core/pg.py`), and the local Supabase speaks no TLS.
 
@@ -79,7 +79,8 @@ owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
    `FRONT_DOOR=tunnel`, `CLOUDFLARE_TUNNEL_TOKEN`, a fresh
    `GATEWAY_SHARED_SECRET`, `ALLOWED_ORIGINS=https://vaivia.dev`,
    `DATABASE_URL=postgresql://postgres:postgres@supabase_db_vaivia:5432/postgres`,
-   `SUPABASE_URL=https://auth.vaivia.dev`, the dev Neo4j/PostGIS passwords
+   `SUPABASE_URL=https://auth.vaivia.dev`, `SUPABASE_JWT_JWKS_URL` (any
+   non-empty value: `deploy.sh` checks it, `compose.laptop.yml` replaces it), the dev Neo4j/PostGIS passwords
    **and ports** (as in section 1), `OPENAI_API_KEY`, `PACK_HOST_DIR`,
    `DOCUMENTS_HOST_DIR`, `VAIVIA_ENV_FILE`.
 3. **Tunnel public hostnames** (Zero Trust → Networks → Tunnels →
@@ -117,7 +118,8 @@ public default keys.
 Stop being public: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml -f infra/compose.laptop.yml --env-file prod.env --profile tunnel stop tunnel`.
 
 Checks after a change: `https://auth.vaivia.dev/auth/v1/admin/users` → 404;
-a sign-up from the site → "Signups not allowed"; Studio and Postgres
+a sign-up from the site → refused (a 404 until `signup` is added to the tunnel
+path); Studio and Postgres
 (`54323`, `54322`) are not reachable from another device. The Supabase CLI
 publishes them on every interface, so keep Windows' firewall on for public
 networks.
@@ -173,10 +175,10 @@ docker compose ... start neo4j
 privileges" from the Supabase restore are expected (a fresh database has
 `public`; the defaults belong to Supabase's own roles).
 
-The quick-tunnel beta (`tunnel-quick`, `infra/laptop-publish.sh`, hosted
-Supabase) still works but is replaced by this section.
+## 3. Server (Stage 2, not started)
 
-## 3. Server (later — Phase 9 D3/D4)
+The plan is `docs/plans/deploy.md` (D0, D3–D5). Missing today: a server, a way to ship
+images to it (GitHub CI is off), and `infra/publish-pack.sh`.
 
 Bootstrap once, on a fresh Ubuntu VPS:
 
@@ -185,36 +187,23 @@ adduser --disabled-password deploy && usermod -aG docker deploy   # docker insta
 ufw allow 22,80,443/tcp && ufw enable                              # 80/443 only for FRONT_DOOR=caddy
 install -d -o deploy -m 750 /srv/vaivia /srv/vaivia/{data/packs,data/documents,backups,supabase}
 # as deploy: /srv/vaivia/.env from infra/prod.env.example, chmod 600
-# CI copies docker-compose.yml, compose.prod.yml, Caddyfile, *.sh and
-# supabase/migrations into /srv/vaivia on every deploy (D3)
+# copy docker-compose.yml, compose.prod.yml, Caddyfile, *.sh and
+# supabase/migrations into /srv/vaivia before each deploy
 ```
 
 The data (D4): restore PostGIS from the workstation's dump
-(`pg_dump -Fc` → `scp` → `docker compose … exec -T postgis pg_restore …`),
-copy the GDS jar into the `neo4j_plugins` volume (CONTRIBUTING.md, "Start
-Neo4j"), then the first `infra/publish-pack.sh`. Then `deploy.sh <sha>`.
+(`pg_dump -Fc` → `scp` → `docker compose … exec -T postgis pg_restore …`), then publish
+the pack (`docs/plan.md`, "Publishing data"). Then `deploy.sh <sha>`. The server's
+Neo4j needs no GDS: only `scripts.check_graph_connectivity` uses it.
 
 ## 4. Operate
 
 | Task | Command |
 |---|---|
-| Deploy a version | `deploy.sh <sha>` (CI does it on merge to `main`, D3) |
+| Deploy a version | `deploy.sh <sha>`, by hand (there is no CI deploy) |
 | Preflight only | `deploy.sh <sha> --check` |
 | Roll back | `deploy.sh <previous sha>` — migrations are additive, the old image runs on the newer schema |
 | Logs | `docker compose … logs <service> --since 1h \| grep <request-id>` |
-| Backup | `infra/backup.sh` — PostGIS + Supabase `public` (+ `auth` on the laptop) + saved documents (+ Neo4j with `BACKUP_NEO4J=true`) → `backups/<stamp>/`, keeps 14, copies to R2 when `RCLONE_REMOTE` is set |
-| Restore (rehearse in D5) | `pg_restore` the dump into the local PostGIS / `supabase start` stack, then the pipeline tests / `scripts.smoke_supabase` |
+| Backup | `infra/backup.sh`; on the laptop see section 2, "Backups" |
+| Restore | section 2, "Restore" |
 | One-shot pipeline job | `docker compose … --profile jobs run --rm jobs python -m <module>` |
-
-## 5. When the domain exists
-
-1. Put the domain's DNS on Cloudflare.
-2. Zero Trust → Networks → Tunnels: create a tunnel, add the public hostname
-   `api.<domain>` → `http://gateway:3001`, copy its token into
-   `CLOUDFLARE_TUNNEL_TOKEN`; set `FRONT_DOOR=tunnel` (or `caddy` +
-   `SITE_ADDRESS=api.<domain>` on a server with ports 80/443).
-3. Pages → the project → Custom domains: `<domain>`; connect the project to the
-   git repo so `main` builds it, with build variables
-   `NEXT_PUBLIC_GATEWAY_URL=https://api.<domain>` and the two Supabase values.
-4. `ALLOWED_ORIGINS=https://<domain>`; Supabase Site URL / Redirect URLs → `https://<domain>`.
-5. `deploy.sh <sha>` — and `laptop-publish.sh` is no longer needed: the address never changes.

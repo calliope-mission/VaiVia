@@ -35,7 +35,7 @@ reveal it. Unit tests pin the inversion.
 | `length_m` | from the merged geometry (`ST_Length` in EPSG:32632), cross-checked against the sum of pieces; mismatch beyond tolerance = gap or double-counted overlap → `qa.finding`, not a stored route |
 | ascent / descent | from the **altitude profile**, never summed per piece — per-piece sums double-count at joins |
 | `surface` | length-weighted **distribution** kept whole, plus a dominant value |
-| `sac_scale`, `mtb:scale`, `trail_visibility` | hardest value covering **≥ 5% of the length**, not the max (rule proven in `backend/graph/graphhopper.py::_weighted_max`) |
+| `sac_scale`, `mtb:scale`, `trail_visibility` | hardest value covering **≥ 5% of the length**, not the max (`SIGNIFICANT_SHARE` in `shared/routes/vaivia_routes/document.py`) |
 | access / legality | **conjunction**: one forbidding piece forbids the route |
 | `name` / `ref` | ordered distinct values with their length share — "follows Sentiero 33 for 4.1 km, then 31" |
 | land cover | length-weighted class shares |
@@ -356,16 +356,13 @@ inventing "the car park below Grignone" is a decision nobody has made yet.
 as what that pass measured; the number to filter on is the live one, which is why the view
 carries `component_id` rather than a stored verdict.
 
-### Ends are not modelled here, and that is now a written contract
+### Ends are not modelled here
 
-This whole section classifies **starts**. Nothing in the pipeline classifies an **end** —
-a route carries `shape` and `destination_name` and no more. `docs/route-document.md`, "The
-start/end contract" (proposed 2026-08-23), settles what an end is: reachability becomes a
-property of a *terminal* (one or two per route, by shape), interest stays a property of a
-*turnaround*, and `anchors.py::DESTINATION_NOT_START` is to derive from
-`destinations.py::INTEREST` so the two tables — which agree on twelve kinds and disagree
-only on `picnic_site` — cannot drift apart. Implement against that document, not against
-this section.
+This section classifies **starts**. Ends are settled by `docs/route-document.md`, "The
+start/end contract" (schema 2.0): reachability is a property of a *terminal* (one or two
+per route, by shape), interest a property of a *turnaround*. The schema's `terminals`
+block is the contract. Still open: `anchors.py::DESTINATION_NOT_START` should derive from
+`destinations.py::INTEREST` (they disagree only on `picnic_site`).
 
 ## Generated routes (`catalogue.route` + `catalogue.route_edge`, written 2026-08-20; retired as a product in R7 — the tables are the pack engine's parity oracle and these rules run in `shared/routes/vaivia_routes`)
 

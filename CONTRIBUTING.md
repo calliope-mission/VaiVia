@@ -5,11 +5,12 @@ follow, the invariants you must not break, and the pull request process.
 
 Two files are worth reading before you write any code:
 
-- [`CLAUDE.md`](CLAUDE.md) — the rules a contributor is most likely to break by
-  accident, stated tersely. It is also what AI coding assistants in this repo are
-  bound by.
-- [`docs/plan.md`](docs/plan.md) — the roadmap and target architecture, ratified
-  by the owner. Read it before any structural change.
+- [`CLAUDE.md`](CLAUDE.md) — commands and workflow, stated tersely. It is also
+  what AI coding assistants in this repo are bound by.
+- [`docs/decisions.md`](docs/decisions.md) — the owner-ratified rules a
+  contributor is most likely to break by accident.
+- [`docs/plan.md`](docs/plan.md) — the design doctrine and target architecture.
+  Read it before any structural change. Step order: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 

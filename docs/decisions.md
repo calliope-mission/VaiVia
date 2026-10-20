@@ -30,7 +30,7 @@ part that covers an area before changing it. Add new lasting decisions here.
 
 ## Workflow and gotchas
 
-- No GitHub CI (owner's call 2026-10-18; `ci.yml` is manual-only): `infra/check.sh` green locally replaces "CI green" wherever `docs/plan.md` says it, and every PR body says it ran. Never push with `--no-verify` to skip a failing check.
+- No GitHub CI (owner's call 2026-10-18; `ci.yml` is manual-only): `infra/check.sh` green locally replaces "CI green" wherever a doc says it, and every PR body says it ran. Never push with `--no-verify` to skip a failing check.
 - Branch from `develop`, PR to `develop`. `main` is production: reached only by a release PR or a `hotfix/…` branch (merged back to `develop`). Conventional Commits; branches `feat/ fix/ docs/ chore/`.
 - Compose needs `--env-file .env` because the file lives in `infra/`. PostGIS listens on 5433; local Supabase owns 5432.
 - Python: type hints on public functions, async for I/O, Black + Ruff. Gateway/frontend: TypeScript strict.
