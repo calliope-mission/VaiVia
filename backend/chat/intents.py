@@ -141,12 +141,6 @@ Intent = Annotated[
 ]
 
 
-class IntentEnvelope(BaseModel):
-    """Legacy single-intent envelope (kept for tools that probe one intent)."""
-
-    intent: Intent
-
-
 class PlanEnvelope(BaseModel):
     """What the model is asked to return: the user's message decomposed into
     atomic subqueries. The composer (chat/composer.py) — Python, not the model —
