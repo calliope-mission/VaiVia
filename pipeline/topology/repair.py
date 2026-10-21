@@ -694,6 +694,17 @@ def main() -> None:
                 "vertices. Re-run `python -m curate.places`."
             )
 
+        # Drive times name start vertices the same way, with no FK at all: a
+        # welded-away vertex leaves rows that point at nothing, and the pack
+        # export would quietly drop them.
+        (drives,) = conn.execute("SELECT count(*) FROM source_map.drive_min").fetchone()
+        if drives:
+            conn.execute("TRUNCATE source_map.drive_min")
+            print(
+                f"cleared {drives:,} drive times — they named the pre-repair "
+                "vertices. Re-run `python -m curate.drive`."
+            )
+
         # Elevation goes the same way, and for a sharper reason: profile_m is
         # aligned to geom POINT BY POINT, so a repaired edge's profile describes
         # the line the edge used to be. A split edge keeps a profile of the

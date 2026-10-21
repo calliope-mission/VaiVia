@@ -100,13 +100,18 @@ From S4 (`pipeline/`, owner's call):
 - ~~Bug: `curate/drive.py --dry-run` truncates and rebuilds `staging.car_edge`
   before it returns~~ — fixed on `fix/drive-dry-run`: the dry run still nodes
   (its counts need the road vertices), then rolls back.
-- Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.
-- `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
-  `clock_timestamp()` would record real durations.
+- ~~Neither build nor repair clears `source_map.drive_min`, which holds vertex
+  ids~~ — fixed on `fix/clear-drive-min`: both clear it and say to re-run
+  `curate.drive`. Live store current (drive 2026-09-12 after the last
+  topology run 2026-08-19; 0 of 1,296,469 rows dangling).
+- ~~`finish_run` uses `now()`, the transaction start, so every run lasts 0 s~~
+  — fixed on `fix/run-durations`: `clock_timestamp()`. Past rows keep 0 s.
 - ~~Catalogue leftovers: `draw/divergence.py`, `export/parity.py`, the
   `export/document.py` re-export~~ — deleted on `chore/delete-leftovers`
   (importers now use `vaivia_routes.document`). Still open: `qa.v_draw` and
-  the bundle's oracle layer.
+  the bundle's oracle layer — owner's call 2026-10-21: retire them (a new
+  migration dropping the view, keeping `catalogue.route`) at the next network
+  rebuild, which empties them anyway.
   `export/route_documents.py` with `orientation.py`/`shape.py` (~1,000 lines)
   only serves `--publish` for QA.
 - Not done for lack of a database test: the shared edge-split helper in
@@ -129,7 +134,8 @@ From S5 (`backend/`, owner's call):
   `record_usage` one statement (needs a database test; pool size 5).
 - ~~Delete `scripts/export_osm_extract.py` (GraphHopper) and
   `scripts/cost_by_commit.py` (not backend)~~ — deleted on
-  `chore/delete-leftovers`. Still open: drop `IntentEnvelope`.
+  `chore/delete-leftovers`. ~~Drop `IntentEnvelope`~~ — done on
+  `chore/drop-intent-envelope` (#105).
 - `OutingIntent.fitness`, `theme`, `refine_from` are never read; removing them
   changes the prompt schema (re-run `check_intents_live` and the evals).
 - Inline the one-user `route_card` fragment and drop fragment support.

@@ -145,10 +145,19 @@ def main() -> None:
         # PostgreSQL would refuse the TRUNCATE otherwise, which is the right
         # answer: a route link that survives a rebuild points at edges that no
         # longer exist. Clearing it makes the gap visible; re-run curate.routes.
+        # source_map.drive_min holds vertex ids too, with no FK to refuse for
+        # it: RESTART IDENTITY would hand its ids to different vertices.
+        (drives,) = conn.execute("SELECT count(*) FROM source_map.drive_min").fetchone()
         conn.execute(
             "TRUNCATE catalogue.route_edge, catalogue.route, source_map.edge_route,"
-            " source_map.place, source_map.edge, source_map.vertex RESTART IDENTITY"
+            " source_map.place, source_map.drive_min, source_map.edge,"
+            " source_map.vertex RESTART IDENTITY"
         )
+        if drives:
+            print(
+                f"cleared {drives:,} drive times — they named the old network's "
+                "vertices. Re-run `python -m curate.drive`."
+            )
         with conn.cursor() as cur:
             with cur.copy("COPY source_map.vertex (geom, run_id) FROM STDIN") as copy:
                 # insertion order == id order
