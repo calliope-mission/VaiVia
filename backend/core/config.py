@@ -19,8 +19,7 @@ class Settings(BaseSettings):
 
     # "minLat,minLon,maxLat,maxLon". This is the INGESTION default and nothing
     # else: what `ingestion.osm_ingest` fetches when given neither --bbox nor
-    # --region, what `scripts.export_osm_extract` cuts an extract to, and what
-    # `scripts.smoke_graph` re-ingests. It is NOT a routing or
+    # --region, and what `scripts.smoke_graph` re-ingests. It is NOT a routing or
     # analysis bound. The one GDS projection left (scripts.check_graph_connectivity)
     # takes the graph's own extent via graph/extent.py, because this one holds
     # 31,514 of the graph's 84,137 intersections now that Bergamo is ingested

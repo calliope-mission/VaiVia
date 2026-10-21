@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
-
-from export.document import (
+from vaivia_routes.document import (
     SAC_ORDER,
     Span,
     build_document,

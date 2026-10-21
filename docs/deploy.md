@@ -19,7 +19,6 @@ doors). The **front door** is a profile, chosen by `FRONT_DOOR` in the env file:
 |---|---|---|
 | `caddy` | Caddy on 80/443 for `SITE_ADDRESS`, automatic TLS | a server with a domain; or `localhost` for a laptop check |
 | `tunnel` | the named Cloudflare Tunnel `vaivia-laptop` (`CLOUDFLARE_TUNNEL_TOKEN`) | **today**: the laptop on vaivia.dev (section 2) |
-| `tunnel-quick` | a random `https://*.trycloudflare.com` address, no account | the old laptop beta; only for a test without the domain |
 
 Everything secret lives in **one env file** (template: `infra/prod.env.example`),
 never in the repo, an image or CI.

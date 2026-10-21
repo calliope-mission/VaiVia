@@ -17,8 +17,9 @@ from __future__ import annotations
 
 import json
 
+from vaivia_routes.document import Span, build_document
+
 from core import REPO_ROOT
-from export.document import Span, build_document
 
 OUT = REPO_ROOT / "backend" / "fixtures" / "route_document_contract.json"
 

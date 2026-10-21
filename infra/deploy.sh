@@ -8,7 +8,7 @@
 #
 # VAIVIA_HOME (default /srv/vaivia) holds .env, compose.prod.yml,
 # docker-compose.yml, Caddyfile, the infra *.sh and supabase/migrations.
-# FRONT_DOOR in .env picks the profile: caddy | tunnel | tunnel-quick.
+# FRONT_DOOR in .env picks the profile: caddy | tunnel.
 # COMPOSE_OVERLAY adds one more compose file (infra/compose.laptop.yml).
 # Non-zero on any failure; nothing rolls back on its own: rollback is
 # `deploy.sh <previous sha>` (docs/deploy.md).
@@ -48,8 +48,7 @@ DOOR="$(value FRONT_DOOR)"
 case "$DOOR" in
   caddy)        [ -n "$(value SITE_ADDRESS)" ] || die "FRONT_DOOR=caddy needs SITE_ADDRESS" ;;
   tunnel)       [ -n "$(value CLOUDFLARE_TUNNEL_TOKEN)" ] || die "FRONT_DOOR=tunnel needs CLOUDFLARE_TUNNEL_TOKEN" ;;
-  tunnel-quick) ;;
-  *)            die "FRONT_DOOR must be caddy, tunnel or tunnel-quick (got '$DOOR')" ;;
+  *)            die "FRONT_DOOR must be caddy or tunnel (got '$DOOR')" ;;
 esac
 
 PACK="$(value PACK_HOST_DIR)"; PACK="${PACK:-$HOME_DIR/data/packs/current}"
@@ -116,10 +115,6 @@ if [ "$DOOR" = caddy ]; then
   curl -fsS -o /dev/null --max-time 15 "https://$site/healthz" \
     || die "https://$site/healthz does not answer through Caddy"
   echo "https://$site/healthz answers"
-elif [ "$DOOR" = tunnel-quick ]; then
-  url="$(compose logs tunnel-quick 2>&1 | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | tail -n1 || true)"
-  echo "quick tunnel: ${url:-not up yet — compose logs tunnel-quick}"
-  echo "(the address changes on every restart: infra/laptop-publish.sh rebuilds Pages for it)"
 fi
 
 say "deployed $TAG"
