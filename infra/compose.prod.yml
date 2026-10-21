@@ -9,8 +9,6 @@
 #                 or `localhost` for a laptop check)
 #   tunnel        the named Cloudflare Tunnel ($CLOUDFLARE_TUNNEL_TOKEN): the
 #                 laptop on vaivia.dev today
-#   tunnel-quick  Cloudflare quick tunnel: a random https://*.trycloudflare.com
-#                 address, no account (the old laptop beta)
 # Plus `jobs` for one-shot pipeline runs: `... --profile jobs run --rm jobs <cmd>`.
 #
 # Every compose-network address is set in `environment:` below, never left to
@@ -126,14 +124,6 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
-
-  tunnel-quick:
-    <<: *front-door
-    image: cloudflare/cloudflared:2025.9.1
-    profiles: ["tunnel-quick"]
-    # The address is random and printed in this service's log; it changes on
-    # every restart of this container (infra/laptop-publish.sh reads it).
-    command: tunnel --no-autoupdate --url http://gateway:3001
 
   tunnel:
     <<: *front-door

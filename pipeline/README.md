@@ -19,10 +19,9 @@ Read first:
 ```
 load/       sources into staging.* tables (OSM, car roads, DEM, GTFS)
 topology/   noding, metadata propagation, QA detectors and automated repairs
-draw/       divergence.py only — drawing lives in shared/routes/vaivia_routes
 curate/     route join, DEM sampling, places, urban share, drive and rail matrices
 schemas/    the route document contract, read by every downstream tier
-export/     the pack, the review bundle, route documents (QA only), the parity asks
+export/     the pack, the review bundle, route documents (QA only)
 sql/        migrations, applied in filename order by migrate.py
 tests/      pure-function tests (no database in the loop)
 ```
@@ -143,7 +142,7 @@ why 2 m and not 5.
 Routes are no longer pre-generated: the backend draws them at ask time over the pack
 (`docs/route-design.md`). `catalogue.route` stays as the oracle the pack engine is checked
 against — the 627 asks it replays are committed in
-`shared/routes/tests/fixtures/parity_asks.json` (dumped by `export.parity`). Layer:
+`shared/routes/tests/fixtures/parity_asks.json`. Layer:
 `qa.v_draw`, coloured by `offroad_class` / `climb_class` / `mtb_class`.
 
 ## Route documents of mapped relations (QA only)

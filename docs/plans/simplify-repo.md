@@ -73,8 +73,8 @@ From S1b (`shared/routes`, owner's call):
   and changes the card value.
 
 From S2 (`infra/`, owner's call):
-- Retire `tunnel-quick`: the profile, `laptop-publish.sh` and the deploy branch.
-  Deleting a file needs the owner's yes.
+- ~~Retire `tunnel-quick`: the profile, `laptop-publish.sh` and the deploy
+  branch~~ — done on `chore/delete-leftovers` (owner's yes, 2026-10-21).
 - Pin `neo4j:5.26.29-community` in the base compose file, so dev uses the same
   image as the hand-seeded GDS jar (changes the dev image).
 - One `compose()` for `deploy.sh` and `backup.sh` needs `MSYS_NO_PATHCONV` scoped
@@ -103,9 +103,10 @@ From S4 (`pipeline/`, owner's call):
 - Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.
 - `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
   `clock_timestamp()` would record real durations.
-- Catalogue leftovers (deleting needs the owner's yes): `draw/divergence.py`
-  (only its test calls it), `export/parity.py` (its asks are committed), the
-  `export/document.py` re-export, `qa.v_draw` and the bundle's oracle layer.
+- ~~Catalogue leftovers: `draw/divergence.py`, `export/parity.py`, the
+  `export/document.py` re-export~~ — deleted on `chore/delete-leftovers`
+  (importers now use `vaivia_routes.document`). Still open: `qa.v_draw` and
+  the bundle's oracle layer.
   `export/route_documents.py` with `orientation.py`/`shape.py` (~1,000 lines)
   only serves `--publish` for QA.
 - Not done for lack of a database test: the shared edge-split helper in
@@ -126,8 +127,9 @@ From S5 (`backend/`, owner's call):
   files; one `OutingCache` class.
 - Postgres round trips per turn: gather the reads on follow-up turns and make
   `record_usage` one statement (needs a database test; pool size 5).
-- Delete `scripts/export_osm_extract.py` (GraphHopper) and
-  `scripts/cost_by_commit.py` (not backend); drop `IntentEnvelope`.
+- ~~Delete `scripts/export_osm_extract.py` (GraphHopper) and
+  `scripts/cost_by_commit.py` (not backend)~~ — deleted on
+  `chore/delete-leftovers`. Still open: drop `IntentEnvelope`.
 - `OutingIntent.fitness`, `theme`, `refine_from` are never read; removing them
   changes the prompt schema (re-run `check_intents_live` and the evals).
 - Inline the one-user `route_card` fragment and drop fragment support.
