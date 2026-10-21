@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from topology.build_network import refresh_topology
 from topology.repair import collapses, snap_endpoint, split_at_point, split_ring
 
 # A short way running east, and a loose end 1.5 m north-ish of its middle.
@@ -139,3 +140,20 @@ class TestSplitAtPoint:
         assert LINE[0] in first
         assert LINE[-1] in second
         assert LINE[1] in first + second
+
+
+def test_components_are_computed_before_vertex_degree_copies_them():
+    """vertex_degree carries component_id, so refreshing it first leaves every
+    detector reading the components of the network before the repair."""
+
+    class Recorder:
+        def __init__(self) -> None:
+            self.sql: list[str] = []
+
+        def execute(self, sql: str) -> None:
+            self.sql.append(sql)
+
+    conn = Recorder()
+    refresh_topology(conn)
+    assert "pgr_connectedComponents" in conn.sql[0]
+    assert "REFRESH MATERIALIZED VIEW source_map.vertex_degree" in conn.sql[1]

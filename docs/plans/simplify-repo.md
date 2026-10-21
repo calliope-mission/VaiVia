@@ -93,9 +93,10 @@ From S3 (`gateway/`, owner's call):
   local login gets 401 unless `GATEWAY_DEV_NO_AUTH` is on.
 
 From S4 (`pipeline/`, owner's call):
-- Bug: `topology/repair.py` refreshes `source_map.vertex_degree` before it
-  recomputes components, so `component_id` there is one step stale after a
-  repair (`build_network.py` has the right order). One `refresh_topology()`.
+- ~~Bug: `topology/repair.py` refreshes `source_map.vertex_degree` before it
+  recomputes components~~ — fixed on `fix/repair-vertex-degree`: one
+  `refresh_topology()` in `build_network.py`, used by build and repair. The
+  live store had no stale rows (0 of 80,113, 2026-10-20).
 - Bug: `curate/drive.py --dry-run` truncates and rebuilds `staging.car_edge`
   before it returns.
 - Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.

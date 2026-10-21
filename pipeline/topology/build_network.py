@@ -40,6 +40,16 @@ WHERE v.vertex_id = c.node
 """
 
 
+def refresh_topology(conn) -> None:
+    """Components first, then vertex_degree: the view copies component_id, so
+    the other order leaves it one network behind. Run after anything that
+    changes edges (a build, a repair)."""
+    conn.execute(COMPONENTS)
+    # Every QA detector reads vertex_degree; a stale one measures a network
+    # that no longer exists.
+    conn.execute("REFRESH MATERIALIZED VIEW source_map.vertex_degree")
+
+
 def _ewkb4326(geoms: np.ndarray) -> list[str]:
     """EWKB hex with SRID 4326, encoded in one call; byte-identical to
     `load.osm.ewkb4326` on each geometry's WKB."""
@@ -167,12 +177,7 @@ def main() -> None:
                     )
 
         print("computing connected components...")
-        conn.execute(COMPONENTS)
-        # Every QA detector reads vertex_degree, and 0004 says this is where it
-        # is refreshed — but it was not, so a rebuild left the previous
-        # network's degrees in place and the detectors then measured a network
-        # that no longer existed. Refreshing here, where the claim already was.
-        conn.execute("REFRESH MATERIALIZED VIEW source_map.vertex_degree")
+        refresh_topology(conn)
         comp = conn.execute("""SELECT count(DISTINCT component_id) AS components,
                       (SELECT count(*) FROM source_map.vertex v2
                        WHERE v2.component_id = (
