@@ -94,8 +94,12 @@ def start_run(
 
 
 def finish_run(conn: psycopg.Connection, run_id: str, counts: Any) -> None:
-    """Close a run-ledger row with what the run produced."""
+    """Close a run-ledger row with what the run produced.
+
+    clock_timestamp(), not now(): a run is one transaction, and now() is the
+    transaction's START, so every run would last 0 s."""
     conn.execute(
-        "UPDATE provenance.build_run SET finished_at = now(), counts = %s WHERE run_id = %s",
+        "UPDATE provenance.build_run SET finished_at = clock_timestamp(),"
+        " counts = %s WHERE run_id = %s",
         (json.dumps(counts), run_id),
     )

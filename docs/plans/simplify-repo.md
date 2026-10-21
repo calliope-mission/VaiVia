@@ -104,8 +104,8 @@ From S4 (`pipeline/`, owner's call):
   ids~~ — fixed on `fix/clear-drive-min`: both clear it and say to re-run
   `curate.drive`. Live store current (drive 2026-09-12 after the last
   topology run 2026-08-19; 0 of 1,296,469 rows dangling).
-- `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
-  `clock_timestamp()` would record real durations.
+- ~~`finish_run` uses `now()`, the transaction start, so every run lasts 0 s~~
+  — fixed on `fix/run-durations`: `clock_timestamp()`. Past rows keep 0 s.
 - Catalogue leftovers (deleting needs the owner's yes): `draw/divergence.py`
   (only its test calls it), `export/parity.py` (its asks are committed), the
   `export/document.py` re-export, `qa.v_draw` and the bundle's oracle layer.

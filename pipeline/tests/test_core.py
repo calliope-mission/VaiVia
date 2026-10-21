@@ -40,3 +40,19 @@ def test_sqlalchemy_url_selects_psycopg3(monkeypatch) -> None:
 def test_sqlalchemy_url_leaves_an_explicit_dialect_alone(monkeypatch) -> None:
     monkeypatch.setenv("PIPELINE_DATABASE_URL", "postgresql+psycopg://u:p@h/db")
     assert core.sqlalchemy_url() == "postgresql+psycopg://u:p@h/db"
+
+
+def test_finish_run_stamps_the_wall_clock_not_the_transaction_start():
+    """A run is one transaction; now() there is its start, so every run in
+    the ledger would last 0 s."""
+
+    class Recorder:
+        sql = ""
+
+        def execute(self, sql, params):
+            self.sql = sql
+
+    conn = Recorder()
+    core.finish_run(conn, "run-1", {"rows": 1})
+    assert "finished_at = clock_timestamp()" in conn.sql
+    assert "now()" not in conn.sql
