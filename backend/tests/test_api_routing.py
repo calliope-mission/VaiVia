@@ -296,6 +296,7 @@ def test_a_re_export_is_read_again_not_served_from_the_cache(
     size, so a re-emitted file simply does not match the entry.
     """
     import json as _json
+    import os
 
     _documents_dir(tmp_path, monkeypatch, DETAIL_DOCUMENT)
     db.when("route_exists", [{"id": ROUTE_ID}])
@@ -306,8 +307,11 @@ def test_a_re_export_is_read_again_not_served_from_the_cache(
     rebuilt["measures"] = {**DETAIL_DOCUMENT["measures"], "highest_m": 1600.0}
     path = tmp_path / f"{ROUTE_ID}.json"
     path.write_text(_json.dumps(rebuilt), encoding="utf-8")
-    # Windows and Linux both keep sub-second mtimes, but the SIZE is part of
-    # the key too and this document differs in both.
+    # Same size (1450.0 and 1600.0 are the same length), so only the mtime
+    # tells the two apart, and two writes milliseconds apart can share one on
+    # Windows. A real rebuild lands minutes later: say so explicitly.
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     assert (
         client.get(f"/routes/{ROUTE_ID}/detail").json()["measures"]["highest_m"]
         == 1600.0

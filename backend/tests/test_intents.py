@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from chat.intents import (
     ClarifyIntent,
-    IntentEnvelope,
     OutingIntent,
     PlanEnvelope,
     SemanticThemeIntent,
@@ -104,35 +103,29 @@ def test_plan_strict_schema_is_openai_safe():
     assert "anyOf" in serialized
 
 
-def test_envelope_discriminates_on_kind():
-    envelope = IntentEnvelope.model_validate(
-        {"intent": {"kind": "semantic_theme", "text": "panoramic ridge"}}
-    )
-    assert isinstance(envelope.intent, SemanticThemeIntent)
-
-
 def test_unknown_intent_kind_is_rejected():
     with pytest.raises(ValidationError):
-        IntentEnvelope.model_validate({"intent": {"kind": "drop_database"}})
+        PlanEnvelope.model_validate({"subqueries": [{"kind": "drop_database"}]})
 
 
 def test_model_cannot_smuggle_extra_fields():
     """An injected 'cypher' or 'query' field must not survive validation."""
-    envelope = IntentEnvelope.model_validate(
+    envelope = PlanEnvelope.model_validate(
         {
-            "intent": {
-                "kind": "trail_search",
-                "activity": "mtb",
-                "cypher": "MATCH (n) DETACH DELETE n",
-                "query": "anything",
-            }
+            "subqueries": [
+                {
+                    "kind": "trail_search",
+                    "activity": "mtb",
+                    "cypher": "MATCH (n) DETACH DELETE n",
+                    "query": "anything",
+                }
+            ]
         }
     )
-    assert not hasattr(envelope.intent, "cypher")
-    assert not hasattr(envelope.intent, "query")
-    assert (
-        envelope.intent.model_dump().keys() == TrailSearchIntent().model_dump().keys()
-    )
+    [intent] = envelope.subqueries
+    assert not hasattr(intent, "cypher")
+    assert not hasattr(intent, "query")
+    assert intent.model_dump().keys() == TrailSearchIntent().model_dump().keys()
 
 
 def test_invalid_difficulty_is_rejected():
@@ -155,18 +148,8 @@ def test_clarify_requires_a_question():
         ClarifyIntent()
 
 
-def test_strict_schema_has_no_oneof_or_discriminator():
-    """OpenAI strict mode rejects both; Pydantic emits them for tagged unions."""
-    import json
-
-    serialized = json.dumps(to_strict_schema(IntentEnvelope))
-    assert "oneOf" not in serialized
-    assert "discriminator" not in serialized
-    assert "anyOf" in serialized  # the union survives, in the permitted form
-
-
 def test_strict_schema_marks_every_property_required_and_closed():
-    schema = to_strict_schema(IntentEnvelope)
+    schema = to_strict_schema(PlanEnvelope)
 
     def check(node):
         if isinstance(node, dict):

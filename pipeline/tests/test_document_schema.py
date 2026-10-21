@@ -13,8 +13,7 @@ from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
-
-from export.document import SCHEMA_VERSION, Span, build_document
+from vaivia_routes.document import SCHEMA_VERSION, Span, build_document
 
 SCHEMA_PATH = (
     Path(__file__).resolve().parents[1] / "schemas" / "route-document.schema.json"

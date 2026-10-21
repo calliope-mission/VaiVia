@@ -8,10 +8,9 @@ checked, not hoped (docs/route-design.md, decision 1).
 
 The asks are a COMMITTED fixture (fixtures/parity_asks.json, 627 entries).
 R7 retired the catalogue as a product, so catalogue.route may no longer be
-there to dump from; the oracle it minted has to survive without it. Regenerate
-it only from a store that still holds the catalogue:
-
-    cd pipeline && uv run python -m export.parity
+there to dump from; the oracle it minted has to survive without it. The
+dumper (pipeline/export/parity.py) is gone too: it is in git history, for a
+store that still holds the catalogue.
 
 The full pack is the artefact CI does not have (39.5 MB), so this is skipped
 there and run on the workstation:

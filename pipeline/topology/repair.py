@@ -62,7 +62,7 @@ from shapely.ops import substring
 
 from core import connect, finish_run, start_run
 from load.osm import ewkb4326
-from topology.build_network import COMPONENTS, line_length_m
+from topology.build_network import line_length_m, refresh_topology
 from topology.levels import level_of, levels_compatible
 from topology.split import Coord
 
@@ -655,9 +655,8 @@ def main() -> None:
             print("\ndry run: nothing written")
             return
 
-        print("refreshing vertex degree and connected components...")
-        conn.execute("REFRESH MATERIALIZED VIEW source_map.vertex_degree")
-        conn.execute(COMPONENTS)
+        print("refreshing connected components and vertex degree...")
+        refresh_topology(conn)
 
         # A repair splits edges and deletes them, so source_map.edge_route now
         # describes a network that has moved: the deleted edges' links went with
@@ -693,6 +692,17 @@ def main() -> None:
             print(
                 f"cleared {places:,} places — they were snapped to the pre-repair "
                 "vertices. Re-run `python -m curate.places`."
+            )
+
+        # Drive times name start vertices the same way, with no FK at all: a
+        # welded-away vertex leaves rows that point at nothing, and the pack
+        # export would quietly drop them.
+        (drives,) = conn.execute("SELECT count(*) FROM source_map.drive_min").fetchone()
+        if drives:
+            conn.execute("TRUNCATE source_map.drive_min")
+            print(
+                f"cleared {drives:,} drive times — they named the pre-repair "
+                "vertices. Re-run `python -m curate.drive`."
             )
 
         # Elevation goes the same way, and for a sharper reason: profile_m is

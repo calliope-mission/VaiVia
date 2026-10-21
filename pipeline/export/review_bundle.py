@@ -514,7 +514,7 @@ SETTLED = [
             "relations stay as the naming layer above: of the 751 emitted as documents, "
             "187 carried a warning, 56 were under 500 m and 131 came out in more than "
             "one piece - a relation is a mapping of ground our bboxes clip, not a route "
-            "drawn end to end (export/document.py::PUBLISHED_KINDS)"
+            "drawn end to end (vaivia_routes/document.py::PUBLISHED_KINDS)"
         ),
     ),
     (

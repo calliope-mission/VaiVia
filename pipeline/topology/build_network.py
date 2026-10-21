@@ -40,6 +40,16 @@ WHERE v.vertex_id = c.node
 """
 
 
+def refresh_topology(conn) -> None:
+    """Components first, then vertex_degree: the view copies component_id, so
+    the other order leaves it one network behind. Run after anything that
+    changes edges (a build, a repair)."""
+    conn.execute(COMPONENTS)
+    # Every QA detector reads vertex_degree; a stale one measures a network
+    # that no longer exists.
+    conn.execute("REFRESH MATERIALIZED VIEW source_map.vertex_degree")
+
+
 def _ewkb4326(geoms: np.ndarray) -> list[str]:
     """EWKB hex with SRID 4326, encoded in one call; byte-identical to
     `load.osm.ewkb4326` on each geometry's WKB."""
@@ -135,10 +145,19 @@ def main() -> None:
         # PostgreSQL would refuse the TRUNCATE otherwise, which is the right
         # answer: a route link that survives a rebuild points at edges that no
         # longer exist. Clearing it makes the gap visible; re-run curate.routes.
+        # source_map.drive_min holds vertex ids too, with no FK to refuse for
+        # it: RESTART IDENTITY would hand its ids to different vertices.
+        (drives,) = conn.execute("SELECT count(*) FROM source_map.drive_min").fetchone()
         conn.execute(
             "TRUNCATE catalogue.route_edge, catalogue.route, source_map.edge_route,"
-            " source_map.place, source_map.edge, source_map.vertex RESTART IDENTITY"
+            " source_map.place, source_map.drive_min, source_map.edge,"
+            " source_map.vertex RESTART IDENTITY"
         )
+        if drives:
+            print(
+                f"cleared {drives:,} drive times — they named the old network's "
+                "vertices. Re-run `python -m curate.drive`."
+            )
         with conn.cursor() as cur:
             with cur.copy("COPY source_map.vertex (geom, run_id) FROM STDIN") as copy:
                 # insertion order == id order
@@ -167,12 +186,7 @@ def main() -> None:
                     )
 
         print("computing connected components...")
-        conn.execute(COMPONENTS)
-        # Every QA detector reads vertex_degree, and 0004 says this is where it
-        # is refreshed — but it was not, so a rebuild left the previous
-        # network's degrees in place and the detectors then measured a network
-        # that no longer existed. Refreshing here, where the claim already was.
-        conn.execute("REFRESH MATERIALIZED VIEW source_map.vertex_degree")
+        refresh_topology(conn)
         comp = conn.execute("""SELECT count(DISTINCT component_id) AS components,
                       (SELECT count(*) FROM source_map.vertex v2
                        WHERE v2.component_id = (

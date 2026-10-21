@@ -6,7 +6,7 @@ API, the frontend, the backend's save path, and whatever holds photos and
 comments later. None of them redefines a route; they read this.
 
 A relation is a MAPPING of ground, and the catalogue stopped publishing it as a
-route on 2026-08-26 (export.document.PUBLISHED_KINDS carries the census that
+route on 2026-08-26 (vaivia_routes.document.PUBLISHED_KINDS carries the census that
 decided it). So this module's default is now to WITHDRAW the documents it owns;
 `--publish` writes them anyway, for inspection and QA only. The relation layer itself
 is untouched: source_map.edge_route still names the network and still feeds
@@ -34,10 +34,10 @@ import json
 import uuid
 from pathlib import Path
 
+from vaivia_routes.document import Span, build_document, published
 from vaivia_routes.ids import direction_of, route_id
 
 from core import REPO_ROOT, connect, finish_run, start_run
-from export.document import Span, build_document, published
 from export.orientation import (
     Edge,
     Piece,

@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import json
 
+from vaivia_routes import document as document_rules
+from vaivia_routes.document import SCHEMA_VERSION, Span, build_document, published
 from vaivia_routes.neo4j_rows import document_rows
 
-from export import document as document_rules
 from export import route_documents
-from export.document import SCHEMA_VERSION, Span, build_document, published
 
 
 def _base_kwargs(**overrides):
@@ -213,7 +213,7 @@ def test_a_legacy_document_without_shape_falls_back():
     """Schema 1.1 documents carry no top-level shape. The row mapping serves them
     with the old chain -- generation shape for generated, 'named' for OSM --
     so a store that predates the bump still loads rather than lying."""
-    from export.document import build_document
+    from vaivia_routes.document import build_document
 
     generated = build_document(**_base_kwargs())
     del generated["shape"]
