@@ -101,8 +101,8 @@ From S4 (`pipeline/`, owner's call):
   before it returns~~ — fixed on `fix/drive-dry-run`: the dry run still nodes
   (its counts need the road vertices), then rolls back.
 - Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.
-- `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
-  `clock_timestamp()` would record real durations.
+- ~~`finish_run` uses `now()`, the transaction start, so every run lasts 0 s~~
+  — fixed on `fix/run-durations`: `clock_timestamp()`. Past rows keep 0 s.
 - Catalogue leftovers (deleting needs the owner's yes): `draw/divergence.py`
   (only its test calls it), `export/parity.py` (its asks are committed), the
   `export/document.py` re-export, `qa.v_draw` and the bundle's oracle layer.
