@@ -31,6 +31,7 @@ import shapely
 from vaivia_routes import pack
 
 from core import REPO_ROOT, connect, finish_run
+from curate import drive
 from export.route_documents import SOURCES
 
 # Directional costs come from the 0005 views, not recomputed here, so oneway
@@ -384,6 +385,11 @@ def main() -> None:
     out = Path(args.out) / run_id
 
     with connect() as conn:
+        # Drive times name start vertices by id. Empty, a pack answers no
+        # "within an hour's drive"; stale, it answers with other vertices'
+        # minutes. Either way the pack would be wrong without saying so.
+        if drive.check(conn):
+            raise SystemExit("export refused: re-run `python -m curate.drive` first")
         if not args.dry_run:
             # A NAMED export (--name) is a rebuild of the same artefact —
             # the ledger keeps one row per name, refreshed, not a collision.
