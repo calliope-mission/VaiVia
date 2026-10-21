@@ -100,7 +100,10 @@ From S4 (`pipeline/`, owner's call):
 - ~~Bug: `curate/drive.py --dry-run` truncates and rebuilds `staging.car_edge`
   before it returns~~ — fixed on `fix/drive-dry-run`: the dry run still nodes
   (its counts need the road vertices), then rolls back.
-- Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.
+- ~~Neither build nor repair clears `source_map.drive_min`, which holds vertex
+  ids~~ — fixed on `fix/clear-drive-min`: both clear it and say to re-run
+  `curate.drive`. Live store current (drive 2026-09-12 after the last
+  topology run 2026-08-19; 0 of 1,296,469 rows dangling).
 - `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
   `clock_timestamp()` would record real durations.
 - Catalogue leftovers (deleting needs the owner's yes): `draw/divergence.py`
