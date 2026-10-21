@@ -97,8 +97,9 @@ From S4 (`pipeline/`, owner's call):
   recomputes components~~ — fixed on `fix/repair-vertex-degree`: one
   `refresh_topology()` in `build_network.py`, used by build and repair. The
   live store had no stale rows (0 of 80,113, 2026-10-20).
-- Bug: `curate/drive.py --dry-run` truncates and rebuilds `staging.car_edge`
-  before it returns.
+- ~~Bug: `curate/drive.py --dry-run` truncates and rebuilds `staging.car_edge`
+  before it returns~~ — fixed on `fix/drive-dry-run`: the dry run still nodes
+  (its counts need the road vertices), then rolls back.
 - Neither build nor repair clears `source_map.drive_min`, which holds vertex ids.
 - `finish_run` uses `now()`, the transaction start, so every run lasts 0 s;
   `clock_timestamp()` would record real durations.

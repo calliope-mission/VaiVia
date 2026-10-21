@@ -154,6 +154,9 @@ def main() -> None:
         starts = conn.execute(STARTS, {"snap": SNAP_M}).fetchall()
         print(f"  {len(settlements)} settlement origins, {len(starts)} start targets")
         if args.dry_run:
+            # The noding above ran only so these counts are real. Leaving the
+            # block would commit it, so it is undone here.
+            conn.rollback()
             print("--dry-run: matrix not computed, nothing written.")
             return
 
