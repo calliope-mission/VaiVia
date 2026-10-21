@@ -11,6 +11,11 @@ city/town/village settlements to every start's nearest road vertex.
 Run from pipeline/ (load.roads done):
     uv run python -m curate.drive --dry-run
     uv run python -m curate.drive
+    uv run python -m curate.drive --check
+
+Start vertices are network vertex ids, so the matrix belongs to one network:
+build_network and repair both clear it, `--check` reports staleness, and
+export.pack refuses to run on an empty or stale one.
 """
 
 from __future__ import annotations
@@ -21,6 +26,7 @@ import time
 import uuid
 
 from core import connect, finish_run, start_run
+from curate import NETWORK_RUNS, check_current
 
 #: km/h by class where maxspeed is untagged, scaled by REAL_SPEED_FACTOR —
 #: posted limits are not journey speeds on valley roads. Product estimates,
@@ -126,14 +132,33 @@ FROM pgr_dijkstraCost(
 CHUNK = 20
 
 
+def check(conn) -> int:
+    """Report whether the stored drive times still describe the network."""
+    return check_current(
+        conn,
+        "source_map.drive_min",
+        "curate.drive",
+        "drive times were computed against",
+        "drive times against",
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="report whether the stored drive times still describe the network",
+    )
     args = parser.parse_args()
     run_id = f"drive-{uuid.uuid4().hex[:8]}"
     started = time.monotonic()
 
     with connect() as conn:
+        if args.check:
+            raise SystemExit(check(conn))
+
         roads = conn.execute("SELECT count(*) FROM staging.car_road").fetchone()[0]
         if roads == 0:
             raise SystemExit("staging.car_road is empty — run load.roads first")
@@ -170,6 +195,8 @@ def main() -> None:
                 "snap_m": SNAP_M,
                 "settlements": len(settlements),
                 "starts": len(starts),
+                # Which network the start vertices belong to; --check reads it.
+                "network_run_id": sorted(r for (r,) in conn.execute(NETWORK_RUNS)),
             },
         )
 
