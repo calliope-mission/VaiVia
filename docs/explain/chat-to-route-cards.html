@@ -1,0 +1,851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From a chat message to route cards — VaiVia</title>
+<style>
+  /* Same look as retiring-the-catalogue.html. Four units: --p0 frontend,
+     --p1 gateway, --p2 backend, --p3 route engine. Grey = infrastructure. */
+  :root{
+    --bg:#faf9f7; --panel:#ffffff; --fg:#1c1c22; --muted:#6b6b76; --rule:#e3e1dc;
+    --code-bg:#f2f0ec; --code-fg:#2a2a30; --comment:#8b8b95;
+    --p0:#0e7490; --p0-bg:#e3f3f7; --p0-line:#0e7490;
+    --p1:#bd2a80; --p1-bg:#fbe6f2; --p1-line:#bd2a80;
+    --p2:#6546c9; --p2-bg:#ece7fb; --p2-line:#6546c9;
+    --p3:#a35a00; --p3-bg:#fbefdf; --p3-line:#a35a00;
+    --infra:#8f8c96; --infra-bg:#f1f0ee; --good:#177245; --warn:#9a6a06;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101014; --panel:#17171c; --fg:#e8e6e3; --muted:#9a97a0; --rule:#2b2b33;
+      --code-bg:#1c1c23; --code-fg:#d8d6d3; --comment:#7e7e8a;
+      --p0:#53c9dd; --p0-bg:#0d3540; --p0-line:#53c9dd;
+      --p1:#ff5cb8; --p1-bg:#3e1130; --p1-line:#ff5cb8;
+      --p2:#a98dff; --p2-bg:#261d47; --p2-line:#a98dff;
+      --p3:#f0a94a; --p3-bg:#3a2810; --p3-line:#f0a94a;
+      --infra:#77747e; --infra-bg:#1d1d23; --good:#5fce8d; --warn:#e3b341;
+    }
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font:15px/1.65 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  }
+  main{max-width:980px; margin:0 auto; padding:0 28px 90px}
+  header.doc{max-width:980px; margin:0 auto; padding:56px 28px 8px}
+  h1{font-size:30px; line-height:1.2; margin:0 0 6px}
+  .sub{color:var(--muted); font-size:14px; margin:0 0 4px}
+  h2{font-size:22px; margin:60px 0 12px; padding-top:18px; border-top:1px solid var(--rule)}
+  h3{font-size:16.5px; margin:30px 0 8px}
+  p{margin:10px 0}
+  a{color:var(--p0); text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{
+    font:12.8px/1.55 ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+    background:var(--code-bg); padding:1px 5px; border-radius:4px;
+  }
+  pre{
+    background:var(--code-bg); color:var(--code-fg); border:1px solid var(--rule);
+    border-radius:0 0 8px 8px; padding:14px 16px; overflow-x:auto; margin:0 0 18px;
+  }
+  pre code{background:none; padding:0; font-size:12.8px}
+  .file{
+    display:flex; justify-content:space-between; gap:12px; align-items:baseline;
+    background:var(--panel); border:1px solid var(--rule); border-bottom:none;
+    border-radius:8px 8px 0 0; padding:7px 16px; margin-top:16px;
+    font:12px ui-monospace,Consolas,monospace; color:var(--muted);
+  }
+  .file b{color:var(--fg); font-weight:600}
+  .cm{color:var(--comment)}
+  .badge{
+    display:inline-block; font:700 10.5px/1 ui-monospace,Consolas,monospace;
+    padding:4px 7px; border-radius:99px; vertical-align:2px; letter-spacing:.05em;
+  }
+  .b0{background:var(--p0-bg); color:var(--p0)}
+  .b1{background:var(--p1-bg); color:var(--p1)}
+  .b2{background:var(--p2-bg); color:var(--p2)}
+  .b3{background:var(--p3-bg); color:var(--p3)}
+  .bi{background:var(--infra-bg); color:var(--infra)}
+  .fig{
+    background:var(--panel); border:1px solid var(--rule); border-radius:10px;
+    padding:18px 14px 8px; margin:20px 0 8px; overflow-x:auto;
+  }
+  .fig svg{display:block; margin:0 auto; min-width:720px}
+  .figcap{color:var(--muted); font-size:13px; margin:6px 4px 22px; text-align:center}
+  table{border-collapse:collapse; width:100%; margin:14px 0 20px; font-size:13.5px}
+  th,td{border:1px solid var(--rule); padding:7px 10px; text-align:left; vertical-align:top}
+  th{background:var(--code-bg); font-weight:600}
+  td code{font-size:12px}
+  ul,ol{padding-left:24px; margin:10px 0}
+  li{margin:5px 0}
+  .take{
+    background:var(--panel); border:1px solid var(--rule); border-left:4px solid var(--p0);
+    border-radius:8px; padding:12px 18px; margin:22px 0;
+  }
+  .take.t1{border-left-color:var(--p1)}
+  .take.t2{border-left-color:var(--p2)}
+  .take.t3{border-left-color:var(--p3)}
+  .take h4{margin:0 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+  .take ul{margin:6px 0 2px}
+  nav.toc{
+    background:var(--panel); border:1px solid var(--rule); border-radius:10px;
+    padding:14px 22px; margin:22px 0 0; font-size:14px;
+  }
+  nav.toc ol{margin:6px 0; columns:2; column-gap:40px}
+  .warntag{color:var(--warn); font-weight:600}
+  .goodtag{color:var(--good); font-weight:600}
+  .svgt{font:12px -apple-system,"Segoe UI",Roboto,sans-serif; fill:var(--fg)}
+  .svgs{font:10.5px -apple-system,"Segoe UI",Roboto,sans-serif; fill:var(--muted)}
+  .svgm{font:11px ui-monospace,Consolas,monospace; fill:var(--fg)}
+  .svgmd{font:10.5px ui-monospace,Consolas,monospace; fill:var(--muted)}
+  @media (max-width:640px){
+    main, header.doc{padding-left:16px; padding-right:16px}
+    nav.toc ol{columns:1}
+    h1{font-size:24px}
+  }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>From a chat message to route cards</h1>
+  <p class="sub">VaiVia · one vertical slice, traced through the code on <code>develop</code> at <code>84c115f</code> (v0.4.1) · written 2026-10-23</p>
+  <p class="sub">Legend used throughout: <span class="badge b0">FRONTEND</span> Next.js in the browser &nbsp;·&nbsp; <span class="badge b1">GATEWAY</span> Fastify &nbsp;·&nbsp; <span class="badge b2">BACKEND</span> FastAPI and the chat orchestrator &nbsp;·&nbsp; <span class="badge b3">ENGINE</span> the planner and <code>vaivia_routes</code> &nbsp;·&nbsp; <span class="badge bi">INFRA</span> stores, hosting, outside services</p>
+  <p class="sub">Paths are relative to the repo root. <code>file:line</code> points at the code as of this commit.</p>
+  <nav class="toc">
+    <b>Contents</b>
+    <ol>
+      <li><a href="#glance">The slice at a glance</a></li>
+      <li><a href="#infra">Infrastructure: where each piece runs</a></li>
+      <li><a href="#sequence">The full sequence, one diagram</a></li>
+      <li><a href="#frontend">FRONTEND · From the input box to the request</a></li>
+      <li><a href="#gateway">GATEWAY · Auth, limits, proxy</a></li>
+      <li><a href="#backend">BACKEND · The orchestrator's turn</a></li>
+      <li><a href="#engine">ENGINE · How three routes are drawn</a></li>
+      <li><a href="#render">FRONTEND · From the stream to the cards</a></li>
+      <li><a href="#dataflow">Data flow: one shape after another</a></li>
+      <li><a href="#api">API calls and stream events</a></li>
+      <li><a href="#stores">What each store sees per turn</a></li>
+      <li><a href="#packages">Packages and dependencies</a></li>
+      <li><a href="#timings">Timings we have, and the ones we don't</a></li>
+      <li><a href="#notes">Things worth knowing</a></li>
+    </ol>
+  </nav>
+</header>
+<main>
+
+<h2 id="glance">1 · The slice at a glance</h2>
+
+<p>You type "a 15 km loop near Lecco" and press <b>Ask</b>. Here is the whole trip in ten lines:</p>
+
+<ol>
+  <li><span class="badge b0">FRONTEND</span> <code>ChatPanel.submit()</code> adds your message and an empty answer bubble, then calls <code>sendChat()</code>.</li>
+  <li><span class="badge b0">FRONTEND</span> <code>sendChat()</code> sends <code>POST https://api.vaivia.dev/chat</code> with your Supabase login token.</li>
+  <li><span class="badge bi">INFRA</span> Cloudflare's tunnel carries the request to the laptop, into the gateway container.</li>
+  <li><span class="badge b1">GATEWAY</span> It checks the token, the rate limit and your daily token budget, then forwards the request to the backend with your user id in a trusted header.</li>
+  <li><span class="badge b2">BACKEND</span> The orchestrator checks the quota again, loads the conversation from Postgres and saves your message.</li>
+  <li><span class="badge b2">BACKEND</span> One OpenAI call turns your sentence into a typed plan (strict JSON). Python code turns that plan into hard limits.</li>
+  <li><span class="badge b3">ENGINE</span> The planner draws candidate routes over the route pack in memory, then keeps the best three that differ enough.</li>
+  <li><span class="badge b2">BACKEND</span> It streams a <code>results</code> event with the three route cards. <b>The cards appear in the UI at this moment.</b></li>
+  <li><span class="badge b2">BACKEND</span> A second OpenAI call writes the short answer, streamed word by word as <code>token</code> events.</li>
+  <li><span class="badge b2">BACKEND</span> It saves the answer, writes the token cost to the ledger, and sends <code>done</code>.</li>
+</ol>
+
+<div class="take">
+  <h4>Key takeaways</h4>
+  <ul>
+    <li>One HTTP request, one long Server-Sent Events (SSE) stream back. SSE is plain HTTP where the server keeps writing <code>event:</code>/<code>data:</code> lines.</li>
+    <li>The routes are not looked up. They are drawn fresh for every ask, in Python, by <code>scipy</code> shortest paths over a 35 MB pack loaded once at startup.</li>
+    <li>The language model never draws or picks a route. It only reads the sentence (plan call) and writes the prose (answer call).</li>
+    <li>Neo4j is not touched on a plain route ask. It is used only for trail search, theme search, and as a fallback when a place name is not in the pack.</li>
+  </ul>
+</div>
+
+<h2 id="infra">2 · Infrastructure: where each piece runs</h2>
+
+<p>The frontend is static files on Cloudflare Pages. Everything else runs in Docker on the laptop. Cloudflare's tunnel brings <code>api.vaivia.dev</code> and <code>auth.vaivia.dev</code> to the laptop, so no port on the home router is open.</p>
+
+<div class="fig">
+<svg viewBox="0 0 960 540" role="img" aria-label="Infrastructure: browser, Cloudflare Pages and tunnel, laptop Docker containers, OpenAI">
+  <defs>
+    <marker id="ia" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--infra)"/></marker>
+    <marker id="i0" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p0-line)"/></marker>
+  </defs>
+
+  <!-- browser -->
+  <rect x="16" y="196" width="160" height="104" rx="8" fill="var(--p0-bg)" stroke="var(--p0-line)"/>
+  <text x="30" y="220" class="svgt" font-weight="600">Browser</text>
+  <text x="30" y="240" class="svgs">Next.js static app</text>
+  <text x="30" y="256" class="svgs">React 19 · maplibre-gl</text>
+  <text x="30" y="272" class="svgs">supabase-js (login)</text>
+  <text x="30" y="288" class="svgmd">ChatPanel</text>
+
+  <!-- cloudflare -->
+  <rect x="212" y="20" width="190" height="490" rx="10" fill="none" stroke="var(--rule)" stroke-dasharray="5 4"/>
+  <text x="224" y="40" class="svgs" font-weight="600">Cloudflare</text>
+  <rect x="226" y="56" width="162" height="70" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="238" y="78" class="svgt" font-weight="600">Pages</text>
+  <text x="238" y="96" class="svgmd">vaivia.dev</text>
+  <text x="238" y="113" class="svgs">frontend/out, built from main</text>
+  <rect x="226" y="212" width="162" height="70" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="238" y="234" class="svgt" font-weight="600">Tunnel</text>
+  <text x="238" y="252" class="svgmd">api.vaivia.dev</text>
+  <text x="238" y="269" class="svgs">TLS ends here</text>
+  <rect x="226" y="372" width="162" height="70" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="238" y="394" class="svgt" font-weight="600">Tunnel</text>
+  <text x="238" y="412" class="svgmd">auth.vaivia.dev</text>
+  <text x="238" y="429" class="svgs">/auth/v1/token|user|… only</text>
+
+  <!-- laptop -->
+  <rect x="428" y="20" width="516" height="400" rx="10" fill="none" stroke="var(--infra)" stroke-width="1.4"/>
+  <text x="440" y="40" class="svgs" font-weight="600">Laptop · Docker · network supabase_network_vaivia</text>
+
+  <rect x="446" y="56" width="140" height="60" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="458" y="78" class="svgt" font-weight="600">cloudflared</text>
+  <text x="458" y="96" class="svgmd">infra-tunnel-1</text>
+
+  <rect x="446" y="212" width="140" height="70" rx="8" fill="var(--p1-bg)" stroke="var(--p1-line)"/>
+  <text x="458" y="234" class="svgt" font-weight="600">gateway :3001</text>
+  <text x="458" y="252" class="svgs">Fastify 5 · Node 22</text>
+  <text x="458" y="268" class="svgmd">infra-gateway-1</text>
+
+  <rect x="620" y="212" width="160" height="70" rx="8" fill="var(--p2-bg)" stroke="var(--p2-line)"/>
+  <text x="632" y="234" class="svgt" font-weight="600">backend :8000</text>
+  <text x="632" y="252" class="svgs">FastAPI · uvicorn · Py 3.11</text>
+  <text x="632" y="268" class="svgs">planner + pack in memory</text>
+
+  <rect x="620" y="56" width="160" height="70" rx="8" fill="var(--p3-bg)" stroke="var(--p3-line)"/>
+  <text x="632" y="78" class="svgt" font-weight="600">route pack (disk)</text>
+  <text x="632" y="96" class="svgmd">/data/packs/current</text>
+  <text x="632" y="113" class="svgs">read-only, loaded at start</text>
+
+  <rect x="806" y="56" width="126" height="70" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="818" y="78" class="svgt" font-weight="600">Neo4j 5.26</text>
+  <text x="818" y="96" class="svgmd">bolt :7687</text>
+  <text x="818" y="113" class="svgs">trails, POIs</text>
+
+  <rect x="806" y="212" width="126" height="70" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="818" y="234" class="svgt" font-weight="600">Postgres 17</text>
+  <text x="818" y="252" class="svgmd">supabase_db</text>
+  <text x="818" y="268" class="svgs">chat, quotas</text>
+
+  <rect x="446" y="340" width="140" height="62" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="458" y="362" class="svgt" font-weight="600">Kong → GoTrue</text>
+  <text x="458" y="380" class="svgmd">supabase_kong :8000</text>
+  <text x="458" y="395" class="svgs">login, JWKS keys</text>
+
+  <rect x="620" y="340" width="160" height="62" rx="8" fill="none" stroke="var(--rule)" stroke-dasharray="4 3"/>
+  <text x="632" y="362" class="svgs">PostGIS + pipeline: offline,</text>
+  <text x="632" y="378" class="svgs">builds the pack, not in</text>
+  <text x="632" y="394" class="svgs">this request path</text>
+
+  <!-- openai -->
+  <rect x="620" y="460" width="160" height="56" rx="8" fill="var(--infra-bg)" stroke="var(--infra)"/>
+  <text x="632" y="482" class="svgt" font-weight="600">OpenAI API</text>
+  <text x="632" y="500" class="svgs">gpt-4o-mini · embeddings</text>
+
+  <!-- arrows -->
+  <path d="M176 220 L224 100" stroke="var(--infra)" stroke-width="1.4" marker-end="url(#ia)"/>
+  <text x="140" y="150" class="svgs">GET app files</text>
+  <path d="M176 248 L224 248" stroke="var(--p0-line)" stroke-width="2" marker-end="url(#i0)"/>
+  <text x="178" y="236" class="svgs">POST /chat</text>
+  <path d="M176 284 L224 400" stroke="var(--infra)" stroke-width="1.4" marker-end="url(#ia)"/>
+  <text x="140" y="352" class="svgs">login, refresh</text>
+
+  <path d="M388 240 Q420 160 444 100" fill="none" stroke="var(--infra)" stroke-width="1.4" marker-end="url(#ia)"/>
+  <path d="M388 400 Q420 200 444 110" fill="none" stroke="var(--infra)" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <path d="M516 116 L516 208" stroke="var(--p0-line)" stroke-width="2" marker-end="url(#i0)"/>
+  <path d="M540 116 Q560 330 540 338" fill="none" stroke="var(--infra)" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ia)"/>
+  <path d="M586 247 L616 247" stroke="var(--p0-line)" stroke-width="2" marker-end="url(#i0)"/>
+  <path d="M500 282 L500 336" stroke="var(--infra)" stroke-width="1.2" marker-end="url(#ia)"/>
+  <text x="430" y="315" class="svgs">JWKS</text>
+  <path d="M586 228 Q700 180 802 232" fill="none" stroke="var(--infra)" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ia)"/>
+  <text x="660" y="192" class="svgs">quota read</text>
+  <path d="M780 260 L802 260" stroke="var(--infra)" stroke-width="1.6" marker-end="url(#ia)"/>
+  <path d="M700 126 L700 208" stroke="var(--p3-line)" stroke-width="1.6" marker-end="url(#ia)"/>
+  <text x="706" y="170" class="svgs">once, at startup</text>
+  <path d="M760 212 L820 128" stroke="var(--infra)" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#ia)"/>
+  <text x="790" y="160" class="svgs">searches only</text>
+  <path d="M700 282 L700 336" stroke="none"/>
+  <path d="M760 282 Q860 380 782 486" fill="none" stroke="var(--infra)" stroke-width="1.6" marker-end="url(#ia)"/>
+  <text x="836" y="430" class="svgs">HTTPS</text>
+</svg>
+</div>
+<p class="figcap">Thick teal arrows are the chat request. Dashed arrows are side calls. The tunnel container makes outgoing connections only.</p>
+
+<table>
+  <tr><th>Piece</th><th>Where</th><th>Defined in</th></tr>
+  <tr><td>Frontend</td><td>Cloudflare Pages, static export (<code>output: 'export'</code>). Build variables <code>NEXT_PUBLIC_GATEWAY_URL=https://api.vaivia.dev</code>, <code>NEXT_PUBLIC_SUPABASE_URL=https://auth.vaivia.dev</code> are baked in at build time.</td><td><code>frontend/next.config.mjs</code>, <code>docs/deploy.md</code></td></tr>
+  <tr><td>Tunnel</td><td><code>cloudflare/cloudflared:2025.9.1</code>, named tunnel <code>vaivia-laptop</code></td><td><code>infra/compose.prod.yml</code> (profile <code>tunnel</code>)</td></tr>
+  <tr><td>Gateway</td><td><code>ghcr.io/ai-safe-earth/vaivia-gateway</code>, <code>node:22-alpine</code>, port 3001</td><td><code>gateway/Dockerfile</code>, <code>infra/compose.prod.yml</code>, <code>infra/compose.laptop.yml</code></td></tr>
+  <tr><td>Backend</td><td><code>ghcr.io/ai-safe-earth/vaivia-backend</code>, <code>python:3.11-slim</code>, port 8000, no published port</td><td><code>backend/Dockerfile</code>, <code>infra/compose.prod.yml</code></td></tr>
+  <tr><td>Route pack</td><td><code>/srv/vaivia/data/packs/current</code> mounted read-only as <code>PACK_DIR=/data/packs/current</code>, <code>REQUIRE_PACK=true</code></td><td><code>infra/compose.prod.yml</code></td></tr>
+  <tr><td>Postgres</td><td>Local Supabase CLI stack (<code>supabase start</code>), container <code>supabase_db_vaivia</code></td><td><code>infra/supabase/config.toml</code>, <code>infra/supabase/migrations/0001_chat_and_quotas.sql</code></td></tr>
+  <tr><td>Neo4j</td><td><code>neo4j:5.26.29-community</code>, APOC, transaction timeout 10 s</td><td><code>infra/docker-compose.yml</code>, <code>infra/compose.prod.yml</code></td></tr>
+  <tr><td>Caddy</td><td>Alternative front door for a VPS (profile <code>caddy</code>). Not used on the laptop.</td><td><code>infra/Caddyfile</code></td></tr>
+</table>
+
+<h2 id="sequence">3 · The full sequence, one diagram</h2>
+
+<p>Time runs downwards. Every arrow back to the browser is one SSE event on the same open response, passing through the gateway untouched.</p>
+
+<div class="fig">
+<svg viewBox="0 0 960 720" role="img" aria-label="Sequence diagram of one chat turn from browser to route cards">
+  <defs>
+    <marker id="q0" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p0-line)"/></marker>
+    <marker id="q1" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p1-line)"/></marker>
+    <marker id="q2" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p2-line)"/></marker>
+    <marker id="q3" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p3-line)"/></marker>
+    <marker id="qg" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--infra)"/></marker>
+  </defs>
+  <g class="svgt" font-weight="600" text-anchor="middle">
+    <text x="60" y="22">Browser</text>
+    <text x="190" y="22">Gateway</text>
+    <text x="340" y="22">Backend</text>
+    <text x="500" y="22">Postgres</text>
+    <text x="640" y="22">OpenAI</text>
+    <text x="780" y="22">Planner + pack</text>
+    <text x="910" y="22">Neo4j</text>
+  </g>
+  <g stroke="var(--rule)" stroke-width="1.2">
+    <line x1="60" y1="32" x2="60" y2="705"/>
+    <line x1="190" y1="32" x2="190" y2="705"/>
+    <line x1="340" y1="32" x2="340" y2="705"/>
+    <line x1="500" y1="32" x2="500" y2="705"/>
+    <line x1="640" y1="32" x2="640" y2="705"/>
+    <line x1="780" y1="32" x2="780" y2="705"/>
+    <line x1="910" y1="32" x2="910" y2="705"/>
+  </g>
+
+  <path d="M60 62 L186 62" stroke="var(--p0-line)" stroke-width="2" marker-end="url(#q0)"/>
+  <text x="66" y="56" class="svgm">POST /chat + Bearer JWT</text>
+
+  <rect x="140" y="74" width="100" height="40" rx="5" fill="var(--p1-bg)" stroke="var(--p1-line)"/>
+  <text x="148" y="90" class="svgs">identify (jose)</text>
+  <text x="148" y="106" class="svgs">rate limit 60/min</text>
+  <path d="M240 98 Q370 92 496 98" fill="none" stroke="var(--p1-line)" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#q1)"/>
+  <text x="330" y="88" class="svgs">SELECT daily_quotas (enforceQuota)</text>
+
+  <path d="M190 138 L336 138" stroke="var(--p1-line)" stroke-width="2" marker-end="url(#q1)"/>
+  <text x="200" y="132" class="svgm">+ secret, x-user-id</text>
+
+  <path d="M340 166 L496 166" stroke="var(--p2-line)" stroke-width="1.6" marker-end="url(#q2)"/>
+  <text x="348" y="160" class="svgs">check_quota · ensure_conversation</text>
+  <path d="M340 188 L496 188" stroke="var(--p2-line)" stroke-width="1.6" marker-end="url(#q2)"/>
+  <text x="348" y="182" class="svgs">history (20 rows) · save user msg · last_standing</text>
+
+  <path d="M336 212 L64 212" stroke="var(--p2-line)" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#q2)"/>
+  <text x="70" y="206" class="svgm">event: conversation</text>
+
+  <path d="M340 246 L636 246" stroke="var(--p2-line)" stroke-width="1.6" marker-end="url(#q2)"/>
+  <text x="400" y="240" class="svgs">extract_plan · strict json_schema · temperature 0</text>
+  <path d="M640 270 L344 270" stroke="var(--infra)" stroke-width="1.6" marker-end="url(#qg)"/>
+  <text x="420" y="264" class="svgm">PlanEnvelope {subqueries:[outing…]}</text>
+
+  <rect x="252" y="282" width="196" height="54" rx="5" fill="var(--p2-bg)" stroke="var(--p2-line)"/>
+  <text x="262" y="299" class="svgs">compose() → ComposedPlan</text>
+  <text x="262" y="314" class="svgs">compile_outing() → Constraints</text>
+  <text x="262" y="329" class="svgs">_outing_anchor() → start point</text>
+
+  <path d="M336 352 L64 352" stroke="var(--p2-line)" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#q2)"/>
+  <text x="70" y="346" class="svgm">event: intent (UI ignores it)</text>
+
+  <path d="M340 380 L776 380" stroke="var(--p3-line)" stroke-width="2" marker-end="url(#q3)"/>
+  <text x="440" y="374" class="svgm">asyncio.to_thread(plan_outing, …)</text>
+  <rect x="700" y="388" width="160" height="72" rx="5" fill="var(--p3-bg)" stroke="var(--p3-line)"/>
+  <text x="710" y="404" class="svgs">≤5 starts × 4 seeds</text>
+  <text x="710" y="419" class="svgs">Dijkstra · assemble · score</text>
+  <text x="710" y="434" class="svgs">filter · keep_distinct(3)</text>
+  <text x="710" y="451" class="svgs">build_document · _card</text>
+  <path d="M780 474 L344 474" stroke="var(--p3-line)" stroke-width="2" marker-end="url(#q3)"/>
+  <text x="440" y="468" class="svgm">3 × {card, document}</text>
+
+  <path d="M340 494 L906 494" stroke="var(--infra)" stroke-width="1.2" stroke-dasharray="2 4" marker-end="url(#qg)"/>
+  <text x="560" y="488" class="svgs">only on trail/theme searches, or an unknown place name</text>
+
+  <rect x="20" y="502" width="320" height="42" rx="5" fill="var(--p0-bg)" stroke="var(--p0-line)"/>
+  <path d="M336 512 L64 512" stroke="var(--p0-line)" stroke-width="2" marker-end="url(#q0)"/>
+  <text x="84" y="526" class="svgm" font-weight="700">event: results {loops:[3 cards]}</text>
+  <text x="84" y="540" class="svgs">the route cards render now</text>
+
+  <path d="M340 564 L636 564" stroke="var(--p2-line)" stroke-width="1.6" marker-end="url(#q2)"/>
+  <text x="380" y="558" class="svgs">stream_answer · cards without geometry · temp 0.4</text>
+  <path d="M640 586 L344 586" stroke="var(--infra)" stroke-width="1.6" marker-end="url(#qg)"/>
+  <text x="420" y="580" class="svgs">streamed chunks + usage</text>
+  <path d="M336 606 L64 606" stroke="var(--p2-line)" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#q2)"/>
+  <text x="70" y="600" class="svgm">event: token × n</text>
+
+  <path d="M340 640 L496 640" stroke="var(--p2-line)" stroke-width="1.6" marker-end="url(#q2)"/>
+  <text x="348" y="634" class="svgs">save answer · record_usage × 1–2</text>
+
+  <path d="M336 680 L64 680" stroke="var(--p2-line)" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#q2)"/>
+  <text x="70" y="674" class="svgm">event: done {message_id, usage}</text>
+</svg>
+</div>
+<p class="figcap">Solid arrows are calls. Dashed arrows to the browser are SSE events. Pink is gateway work, purple backend, amber the engine.</p>
+
+<h2 id="frontend">4 · <span class="badge b0">FRONTEND</span> From the input box to the request</h2>
+
+<h3>Before you type: the session</h3>
+<p><code>Home</code> in <code>frontend/app/page.tsx</code> waits for <code>onSession()</code> (<code>frontend/lib/auth.ts:78</code>). That asks <code>supabase-js</code> for the session. No user means the login panel. With a user, it resumes your newest conversation and renders <code>&lt;ChatPanel/&gt;</code>.</p>
+<p>The login token is a JWT (a signed JSON token) issued by Supabase Auth. <code>getAccessToken()</code> in <code>frontend/lib/supabaseClient.ts:30</code> reads it fresh before each request.</p>
+
+<h3>Pressing Ask</h3>
+<p>The input is a plain <code>&lt;form className="composer"&gt;</code> in <code>frontend/components/ChatPanel.tsx</code>. State lives in <code>useState</code> hooks, with no store library.</p>
+
+<div class="file"><b>frontend/components/ChatPanel.tsx:138</b><span>submit()</span></div>
+<pre><code>async function submit(text, chip?) {
+  <span class="cm">// trim; skip if empty or busy; onAsk(); clear input; busy = true</span>
+  <span class="cm">// append {role:'user'} and a placeholder {role:'assistant', streaming:true}</span>
+  for await (const event of sendChat(message, conversationId, { chip, near })) {
+    switch (event.type) {
+      case 'conversation': setConversationId(...)          <span class="cm">// new chats get an id</span>
+      case 'results':      updateLast({ results })         <span class="cm">// cards appear</span>
+      case 'token':        updateLast({ content: streamed += delta })
+      case 'error':        updateLast({ error, streaming: false })
+      case 'done':         updateLast({ streaming: false, messageId })
+    }
+  }
+}</code></pre>
+
+<p>Three other things call <code>submit()</code>: the suggestion buttons, the clarify suggestions, and the refinement chips (<code>chipsFor(loops)</code>). A chip sends <code>chip: {...}</code> and skips the plan call on the backend.</p>
+<p><code>near</code> comes from <code>nearRef</code>. It holds your location only if the browser had already granted permission. It never asks.</p>
+
+<h3>The request</h3>
+<div class="file"><b>frontend/lib/api.ts:46</b><span>sendChat()</span></div>
+<pre><code>POST {NEXT_PUBLIC_GATEWAY_URL}/chat        <span class="cm">// https://api.vaivia.dev in production</span>
+Content-Type: application/json
+Authorization: Bearer &lt;supabase access token&gt;
+
+{ "message": "a 15 km loop near Lecco",
+  "conversation_id": "…" | null,
+  "near":  { "lat": 45.85, "lon": 9.39 },     <span class="cm">// optional</span>
+  "chip":  { "max_distance_km": 10 } }        <span class="cm">// optional</span></code></pre>
+
+<ul>
+  <li><code>gatewayFetch()</code> (<code>api.ts:32</code>) adds the token and turns a 401 into <code>AuthRequiredError</code>.</li>
+  <li>A 429 becomes an <code>error</code> event (<code>rate_limited</code> or <code>quota_exceeded</code>). Any other failed status becomes "Request failed (status)".</li>
+  <li>On 200, <code>readSSE()</code> (<code>frontend/lib/sse.ts:67</code>) reads the body with <code>getReader()</code>, not <code>EventSource</code>, because <code>EventSource</code> can't send a POST body or a header. <code>SSEParser</code> keeps half-received frames between chunks.</li>
+  <li><code>toEvent()</code> (<code>api.ts:95</code>) turns each frame into a typed <code>ChatStreamEvent</code>. A frame with bad JSON is dropped.</li>
+</ul>
+
+<h2 id="gateway">5 · <span class="badge b1">GATEWAY</span> Auth, limits, proxy</h2>
+
+<p>The gateway is the only public door to the backend. <code>buildApp()</code> in <code>gateway/src/app.ts</code> sets up, in this order:</p>
+
+<table>
+  <tr><th>#</th><th>Step</th><th>What it does</th><th>Code</th></tr>
+  <tr><td>1</td><td>Request id</td><td>Takes <code>x-request-id</code> or makes a UUID. Echoed back on the response.</td><td><code>app.ts:38</code></td></tr>
+  <tr><td>2</td><td>CORS</td><td>Only the allowed origins (<code>vaivia.dev</code>) may call it from a browser.</td><td><code>@fastify/cors</code></td></tr>
+  <tr><td>3</td><td><code>identify</code></td><td>Checks the JWT signature against Supabase's public keys (JWKS), the issuer <code>https://auth.vaivia.dev/auth/v1</code> and audience <code>authenticated</code>. Sets <code>request.user</code>. A bad token is only logged here.</td><td><code>plugins/auth.ts:100</code></td></tr>
+  <tr><td>4</td><td>Rate limit</td><td>60 requests per minute, per user id (or IP). Over it: 429 <code>rate_limited</code>.</td><td><code>@fastify/rate-limit</code></td></tr>
+  <tr><td>5</td><td><code>authenticate</code></td><td>No <code>request.user</code>: 401 <code>unauthorized</code>.</td><td><code>plugins/auth.ts:78</code></td></tr>
+  <tr><td>6</td><td><code>enforceQuota</code></td><td>Only for <code>/chat</code>. Reads today's <code>daily_quotas.tokens_used</code>. At or above 50,000: 429 <code>quota_exceeded</code>. If the read fails, the request is let through.</td><td><code>plugins/quota.ts</code>, <code>quotaStore.ts</code></td></tr>
+  <tr><td>7</td><td>Proxy</td><td><code>@fastify/http-proxy</code> to <code>http://backend:8000</code>, 120 s timeouts. Adds <code>x-gateway-secret</code>, <code>x-user-id</code>, <code>x-user-email</code>, <code>x-request-id</code>, overwriting any the client sent.</td><td><code>app.ts:105-131</code></td></tr>
+</table>
+
+<p>The gateway does nothing special for streaming. The proxy pipes the backend's body straight through, so each SSE event reaches the browser as soon as the backend writes it.</p>
+
+<h2 id="backend">6 · <span class="badge b2">BACKEND</span> The orchestrator's turn</h2>
+
+<h3>Entry</h3>
+<ul>
+  <li><code>GatewayTrustMiddleware</code> (<code>backend/api/middleware.py:61</code>): 401 unless <code>X-Gateway-Secret</code> matches. This is what stops anyone from calling the backend directly with a fake <code>x-user-id</code>.</li>
+  <li><code>get_user_id</code> (<code>backend/api/deps.py:27</code>) reads <code>x-user-id</code>; empty means 401.</li>
+  <li><code>chat()</code> (<code>backend/api/routes/chat.py:100</code>) validates <code>ChatRequest</code> (message 1–2,000 characters; <code>near</code> must be inside Lecco or Bergamo). It returns a <code>StreamingResponse</code> with <code>text/event-stream</code>, <code>Cache-Control: no-cache</code> and <code>X-Accel-Buffering: no</code>.</li>
+  <li><code>_sse()</code> (<code>chat.py:68</code>) writes each event as <code>event: name\ndata: {json}\n\n</code>. Errors after the stream starts arrive as an <code>error</code> event on a 200, since the status was already sent.</li>
+</ul>
+
+<h3><code>ChatOrchestrator.run()</code> step by step</h3>
+<p>All in <code>backend/chat/orchestrator.py</code>, starting at line 184.</p>
+
+<table>
+  <tr><th>#</th><th>Step</th><th>Function</th><th>Touches</th></tr>
+  <tr><td>1</td><td>Quota check, again: every endpoint that calls OpenAI runs it first (<code>docs/decisions.md</code>)</td><td><code>check_quota</code> :155</td><td>Postgres <code>daily_quotas</code></td></tr>
+  <tr><td>2</td><td>Find or create the conversation; check you own it. Emit <code>conversation</code>.</td><td><code>store.ensure_conversation</code></td><td>Postgres <code>conversations</code></td></tr>
+  <tr><td>3</td><td>Load the last 10 turns (20 rows)</td><td><code>store.history</code></td><td>Postgres <code>messages</code></td></tr>
+  <tr><td>4</td><td>Save your message before any model call</td><td><code>store.add_message</code></td><td>Postgres <code>messages</code></td></tr>
+  <tr><td>5</td><td>Read the standing plan (the previous turn's intent), so "make it shorter" has something to refine</td><td><code>store.last_standing</code></td><td>Postgres <code>messages.intent</code></td></tr>
+  <tr><td>6</td><td>Plan call. Your sentence becomes a <code>PlanEnvelope</code>. Skipped for chips.</td><td><code>OpenAIClient.extract_plan</code> (<code>chat/llm.py:62</code>)</td><td>OpenAI <code>gpt-4o-mini</code></td></tr>
+  <tr><td>7</td><td>Merge sub-asks into one plan; apply <code>refine</code>/<code>reset</code>; drop places you never said</td><td><code>drop_unsaid_places</code>, <code>compose</code>, <code>apply_delta</code> (<code>chat/composer.py</code>)</td><td>—</td></tr>
+  <tr><td>8</td><td>Run the plan: the only step that touches route data</td><td><code>_execute</code> :383</td><td>see below</td></tr>
+  <tr><td>9</td><td>Emit <code>results</code> with the cards</td><td><code>run</code> :276</td><td>—</td></tr>
+  <tr><td>10</td><td>Answer call, streamed as <code>token</code> events</td><td><code>stream_answer</code> (<code>llm.py:103</code>)</td><td>OpenAI <code>gpt-4o-mini</code></td></tr>
+  <tr><td>11</td><td>Save the answer, with the plan and the route ids</td><td><code>store.add_message</code></td><td>Postgres <code>messages</code></td></tr>
+  <tr><td>12</td><td>Bill the tokens: one row for the chat model, one more for embeddings if any</td><td><code>store.record_usage</code></td><td>Postgres <code>usage_ledger</code>, <code>daily_quotas</code></td></tr>
+  <tr><td>13</td><td>Emit <code>done</code></td><td><code>run</code> :361</td><td>—</td></tr>
+</table>
+
+<h3>The plan call</h3>
+<div class="file"><b>backend/chat/llm.py:62</b><span>extract_plan()</span></div>
+<pre><code>client.chat.completions.create(
+    model=settings.intent_model,                    <span class="cm"># gpt-4o-mini</span>
+    messages=[PLAN_SYSTEM_PROMPT, *history,
+              "CURRENT PLAN:\n" + standing,           <span class="cm"># only when refining</span>
+              user_message],
+    response_format={"type": "json_schema",
+                     "json_schema": {"name": "plan_envelope", "strict": True,
+                                     "schema": self._plan_schema}},
+    temperature=0)</code></pre>
+<p>"Strict" means OpenAI must return JSON that fits the schema exactly. The schema is built once from the Pydantic model <code>PlanEnvelope</code> (<code>chat/intents.py:144</code>) by <code>to_strict_schema()</code>. A plan holds <code>subqueries</code>, each one of <code>OutingIntent</code>, <code>TrailSearchIntent</code>, <code>RouteIntent</code>, <code>SemanticThemeIntent</code> or <code>ClarifyIntent</code>, plus <code>refine</code> and <code>reset</code> flags. Your location is added after the call, so the model never sees a coordinate.</p>
+
+<h3>Inside <code>_execute</code> for a route ask</h3>
+<ol>
+  <li><b>No pack loaded:</b> reply with a clarify message. There is no fallback to old routes.</li>
+  <li><b><code>compile_outing()</code></b> (<code>chat/compile.py:178</code>) turns soft words into numbers. Hours, activity and group become a distance band (±20 %) and an ascent cap. The group sets difficulty caps (SAC hiking scale, MTB scale). Avoided surfaces cost ×4 and may be at most 10 % of the route. A place outside the pack's area gives a clarify.</li>
+  <li><b><code>_outing_anchor()</code></b> (:497) finds the start point. It takes your location ("from here"), or <code>resolve_place()</code> over the pack's place names (about 30 ms, in a thread), or a Neo4j full-text search on <code>:POI</code> as a fallback.</li>
+  <li><b><code>asyncio.to_thread(plan_outing, …)</code></b> (:430) runs the engine on a worker thread, so the server keeps serving others while it computes.</li>
+  <li><b><code>_remember()</code></b> (:483) keeps the full route documents in memory (at most 50 conversations), numbered from 1, so a follow-up ("the second one") or saving a route can use them without redrawing. They are lost on restart.</li>
+</ol>
+<p>Trail and theme searches go to <code>_search()</code> (:525) instead. A theme ("quiet forest") is embedded with <code>text-embedding-3-small</code> and matched against the <code>trail_embeddings</code> vector index in Neo4j. In production <code>(:Trail)</code> is empty, so this path matters little today.</p>
+
+<h2 id="engine">7 · <span class="badge b3">ENGINE</span> How three routes are drawn</h2>
+
+<p>The driver is <code>plan_outing()</code> in <code>backend/chat/planner.py:99</code>. The building blocks live in <code>shared/routes/vaivia_routes/</code>, the package the pipeline also uses, so both sides draw routes the same way.</p>
+
+<div class="fig">
+<svg viewBox="0 0 960 300" role="img" aria-label="Planner pipeline from constraints to three cards">
+  <defs>
+    <marker id="e3" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p3-line)"/></marker>
+  </defs>
+  <g fill="var(--p3-bg)" stroke="var(--p3-line)">
+    <rect x="10"  y="30" width="168" height="96" rx="8"/>
+    <rect x="200" y="30" width="168" height="96" rx="8"/>
+    <rect x="390" y="30" width="168" height="96" rx="8"/>
+    <rect x="580" y="30" width="168" height="96" rx="8"/>
+    <rect x="770" y="30" width="180" height="96" rx="8"/>
+    <rect x="200" y="176" width="168" height="96" rx="8"/>
+    <rect x="390" y="176" width="168" height="96" rx="8"/>
+    <rect x="580" y="176" width="168" height="96" rx="8"/>
+    <rect x="770" y="176" width="180" height="96" rx="8"/>
+  </g>
+  <g class="svgt" font-weight="600">
+    <text x="22" y="52">1 · Network</text>
+    <text x="212" y="52">2 · Target</text>
+    <text x="402" y="52">3 · Starts</text>
+    <text x="592" y="52">4 · Draw</text>
+    <text x="782" y="52">5 · Assemble + score</text>
+    <text x="212" y="198">6 · Filter</text>
+    <text x="402" y="198">7 · Relax once</text>
+    <text x="592" y="198">8 · Keep distinct</text>
+    <text x="782" y="198">9 · Document + card</text>
+  </g>
+  <g class="svgs">
+    <text x="22" y="72">_network()</text>
+    <text x="22" y="88">foot or mtb CSR graph</text>
+    <text x="22" y="104">rebuilt ×4 cost if surfaces</text>
+    <text x="22" y="118">avoided (~140 ms)</text>
+
+    <text x="212" y="72">middle of distance band</text>
+    <text x="212" y="88">else 10 km foot, 18 km mtb</text>
+    <text x="212" y="104">+ an "assumed" line</text>
+    <text x="212" y="118">shape: loop unless an end</text>
+
+    <text x="402" y="72">_candidate_starts()</text>
+    <text x="402" y="88">≤ 5 · main component,</text>
+    <text x="402" y="104">area, drive time, class;</text>
+    <text x="402" y="118">ranked by fit to anchor</text>
+
+    <text x="592" y="72">loop: draw_loop × 4 seeds</text>
+    <text x="592" y="88">start → via1 → via2 → start</text>
+    <text x="592" y="104">out-and-back: draw_to to</text>
+    <text x="592" y="118">≤ 4 ranked destinations</text>
+
+    <text x="782" y="72">assert_connected · assemble</text>
+    <text x="782" y="88">distance, climb, surfaces,</text>
+    <text x="782" y="104">SAC, MTB, off-road share</text>
+    <text x="782" y="118">score()</text>
+
+    <text x="212" y="218">_violates(): band, ascent,</text>
+    <text x="212" y="234">SAC, MTB, urban, surface</text>
+    <text x="212" y="250">caps; each reason counted</text>
+    <text x="212" y="264">(for the "why none" reply)</text>
+
+    <text x="402" y="218">nothing left? widen the</text>
+    <text x="402" y="234">band ×1.5, lift share caps.</text>
+    <text x="402" y="250">Safety caps stay.</text>
+
+    <text x="592" y="218">keep_distinct(max_keep=3)</text>
+    <text x="592" y="234">best score first; skip one</text>
+    <text x="592" y="250">sharing > 50 % of edges</text>
+    <text x="592" y="264">with a kept route</text>
+
+    <text x="782" y="218">build_document (schema 2.1)</text>
+    <text x="782" y="234">id vv2-… from geometry</text>
+    <text x="782" y="250">places within 100 m</text>
+    <text x="782" y="264">_card() → flat card dict</text>
+  </g>
+  <g stroke="var(--p3-line)" stroke-width="1.6" fill="none">
+    <path d="M178 78 L196 78" marker-end="url(#e3)"/>
+    <path d="M368 78 L386 78" marker-end="url(#e3)"/>
+    <path d="M558 78 L576 78" marker-end="url(#e3)"/>
+    <path d="M748 78 L766 78" marker-end="url(#e3)"/>
+    <path d="M860 126 Q860 150 600 150 Q284 150 284 172" marker-end="url(#e3)"/>
+    <path d="M368 224 L386 224" marker-end="url(#e3)"/>
+    <path d="M558 224 L576 224" marker-end="url(#e3)"/>
+    <path d="M748 224 L766 224" marker-end="url(#e3)"/>
+  </g>
+  <text x="20" y="224" class="svgs">No route survives:</text>
+  <text x="20" y="240" class="svgs">_infeasible_clarify()</text>
+  <text x="20" y="256" class="svgs">explains why, from the counts</text>
+</svg>
+</div>
+<p class="figcap">Up to 5 starts × 4 seeds = 20 loop candidates, then at most 3 are kept.</p>
+
+<h3>The pieces</h3>
+<table>
+  <tr><th>Piece</th><th>What it is</th><th>Code</th></tr>
+  <tr><td>Pack</td><td>The routable network exported by the pipeline as numpy arrays: <code>network.npz</code> + <code>manifest.json</code>, about 35 MB. Vertices, edges with per-direction costs for foot and bike (−1 = forbidden), geometry with elevation, places, start flags, drive and rail times. <code>validate()</code> checks every array at load.</td><td><code>vaivia_routes/pack.py</code></td></tr>
+  <tr><td>Load once</td><td>At startup <code>load_planner()</code> loads the pack and builds one network per activity. Nothing is read from disk per request.</td><td><code>backend/chat/pack_state.py:35</code>, <code>backend/api/main.py:88</code></td></tr>
+  <tr><td><code>Network</code></td><td>A <code>scipy.sparse.csr_array</code> adjacency matrix (the cheapest arc per vertex pair). <code>route()</code> runs <code>scipy.sparse.csgraph.dijkstra</code> (shortest path) with predecessors. Edges already walked get a ×3 cost, so a loop does not come back the same way.</td><td><code>vaivia_routes/network.py:64, 118</code></td></tr>
+  <tr><td><code>draw_loop</code></td><td>Two via points on a ring around the start. Ring radius = 1/5 of the target length, bearings 0° and 120°, turned by the seed × 360/7.</td><td><code>vaivia_routes/draw.py:18</code></td></tr>
+  <tr><td><code>draw_to</code></td><td>Out-and-back to a destination. Strict mode uses two-way paths only; otherwise the return leg is penalised so it can differ.</td><td><code>vaivia_routes/draw.py:60</code></td></tr>
+  <tr><td><code>assemble</code></td><td>Walks the edge list into facts: coordinates, distance, ascent/descent (swapped on reversed edges), elevation profile, surface shares, difficulty, off-road share, retrace share, urban share.</td><td><code>vaivia_routes/assemble.py:240</code></td></tr>
+  <tr><td><code>score</code></td><td>0.5 × off-road share + 0.3 × (1 − retrace share) + 0.2 × length fit.</td><td><code>vaivia_routes/assemble.py:268</code></td></tr>
+  <tr><td><code>keep_distinct</code></td><td>Greedy: best score first, skip a route whose edges overlap a kept one by more than half (Jaccard &gt; 0.5).</td><td><code>vaivia_routes/loops.py:77</code></td></tr>
+  <tr><td><code>build_document</code></td><td>The full route document (schema 2.1): id, geometry, measures, profile, surface, difficulty, terminals, places, quality, provenance. The id (<code>vv2-…</code>) is minted from the geometry, so the same route always gets the same id.</td><td><code>vaivia_routes/document.py:299</code></td></tr>
+  <tr><td><code>_card</code></td><td>Flattens a document into the card dict the UI reads. Keeps <code>geometry</code>, <code>profile</code>, <code>spans</code> inline, so the card map needs no second request.</td><td><code>backend/chat/planner.py:939</code></td></tr>
+</table>
+
+<h2 id="render">8 · <span class="badge b0">FRONTEND</span> From the stream to the cards</h2>
+
+<p>When the <code>results</code> event arrives, <code>updateLast({ results })</code> puts it on the last assistant message. React re-renders that message (<code>ChatPanel.tsx:241-391</code>):</p>
+
+<div class="fig">
+<svg viewBox="0 0 960 250" role="img" aria-label="Component tree for one assistant message with route cards">
+  <defs>
+    <marker id="r0" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--p0-line)"/></marker>
+  </defs>
+  <g fill="var(--p0-bg)" stroke="var(--p0-line)">
+    <rect x="20" y="100" width="150" height="50" rx="8"/>
+    <rect x="220" y="100" width="170" height="50" rx="8"/>
+    <rect x="440" y="100" width="150" height="50" rx="8"/>
+    <rect x="640" y="20" width="150" height="50" rx="8"/>
+    <rect x="640" y="100" width="150" height="50" rx="8"/>
+    <rect x="640" y="180" width="150" height="50" rx="8"/>
+    <rect x="820" y="140" width="126" height="40" rx="8"/>
+    <rect x="820" y="196" width="126" height="40" rx="8"/>
+  </g>
+  <g class="svgm">
+    <text x="32" y="122">ChatPanel</text>
+    <text x="232" y="122">FoldedCards</text>
+    <text x="452" y="122">LoopCard × 3</text>
+    <text x="652" y="42">closed card</text>
+    <text x="652" y="122">open → LoopDetail</text>
+    <text x="652" y="202">chips (refine)</text>
+    <text x="832" y="164">CardMap</text>
+    <text x="832" y="220">RouteProfile</text>
+  </g>
+  <g class="svgs">
+    <text x="32" y="140">results.loops</text>
+    <text x="232" y="140">first 5, then "show more"</text>
+    <text x="452" y="140">one per card dict</text>
+    <text x="652" y="60">name, km, climb, grades</text>
+    <text x="652" y="140">≤ 3 open at once</text>
+    <text x="652" y="220">latest answer only</text>
+  </g>
+  <g stroke="var(--p0-line)" stroke-width="1.6" fill="none">
+    <path d="M170 125 L216 125" marker-end="url(#r0)"/>
+    <path d="M390 125 L436 125" marker-end="url(#r0)"/>
+    <path d="M590 118 Q615 45 636 45" marker-end="url(#r0)"/>
+    <path d="M590 125 L636 125" marker-end="url(#r0)"/>
+    <path d="M170 140 Q400 205 636 205" marker-end="url(#r0)"/>
+    <path d="M790 135 L816 158" marker-end="url(#r0)"/>
+    <path d="M790 145 L816 214" marker-end="url(#r0)"/>
+  </g>
+</svg>
+</div>
+<p class="figcap">The list renders as soon as <code>results.loops</code> exists, before any answer text arrives.</p>
+
+<ul>
+  <li><b>Closed <code>LoopCard</code></b> (<code>components/LoopCard.tsx:152</code>): the name (or "Sentiero 12", or "10 km hike loop"), distance, climb, start and end, a train icon when <code>car_free</code>, walk and ride grades from <code>sac_scale</code> and <code>mtb_scale</code>, and a save toggle.</li>
+  <li><b>Open card</b>: <code>ChatPanel.open()</code> keeps at most 3 cards open. <code>useRouteLines().ensure()</code> uses the inline <code>geometry</code> for a drawn route, so no request goes out. A saved route without inline data calls <code>GET /routes/{id}/geojson</code> and <code>GET /routes/{id}/detail</code> instead.</li>
+  <li><b><code>CardMap</code> → <code>MapView</code></b>: maplibre-gl, loaded only in the browser (<code>next/dynamic</code>, <code>ssr:false</code>). OpenStreetMap raster tiles from <code>tile.openstreetmap.org</code>, one lime line, <code>fitBounds</code>.</li>
+  <li><b><code>RouteProfile</code></b>: the elevation chart from <code>loop.profile</code>, coloured by surface from <code>loop.spans</code>.</li>
+  <li>Answer text streams in above the cards. <code>QueryReading</code> ("how I read your ask") shows once streaming ends. <code>Feedback</code> appears after <code>done</code> gives a message id.</li>
+</ul>
+
+<h2 id="dataflow">9 · Data flow: one shape after another</h2>
+
+<p>The same ask changes shape eight times between your keyboard and the screen:</p>
+
+<div class="fig">
+<svg viewBox="0 0 960 250" role="img" aria-label="Data shapes from text to rendered card">
+  <defs>
+    <marker id="d" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="var(--infra)"/></marker>
+  </defs>
+  <rect x="10" y="20" width="170" height="80" rx="8" fill="var(--p0-bg)" stroke="var(--p0-line)"/>
+  <rect x="200" y="20" width="170" height="80" rx="8" fill="var(--p2-bg)" stroke="var(--p2-line)"/>
+  <rect x="390" y="20" width="170" height="80" rx="8" fill="var(--p2-bg)" stroke="var(--p2-line)"/>
+  <rect x="580" y="20" width="170" height="80" rx="8" fill="var(--p2-bg)" stroke="var(--p2-line)"/>
+  <rect x="770" y="20" width="180" height="80" rx="8" fill="var(--p3-bg)" stroke="var(--p3-line)"/>
+  <rect x="200" y="150" width="170" height="80" rx="8" fill="var(--p3-bg)" stroke="var(--p3-line)"/>
+  <rect x="390" y="150" width="170" height="80" rx="8" fill="var(--p3-bg)" stroke="var(--p3-line)"/>
+  <rect x="580" y="150" width="170" height="80" rx="8" fill="var(--p2-bg)" stroke="var(--p2-line)"/>
+  <rect x="770" y="150" width="180" height="80" rx="8" fill="var(--p0-bg)" stroke="var(--p0-line)"/>
+  <g class="svgt" font-weight="600">
+    <text x="22" y="42">① ChatRequest</text>
+    <text x="212" y="42">② PlanEnvelope</text>
+    <text x="402" y="42">③ ComposedPlan</text>
+    <text x="592" y="42">④ Constraints</text>
+    <text x="782" y="42">⑤ Walked edges</text>
+    <text x="212" y="172">⑥ Assembled</text>
+    <text x="402" y="172">⑦ Document 2.1</text>
+    <text x="592" y="172">⑧ results event</text>
+    <text x="782" y="172">⑨ Loop (TypeScript)</text>
+  </g>
+  <g class="svgs">
+    <text x="22" y="62">JSON: message, conv. id,</text>
+    <text x="22" y="78">near, chip</text>
+    <text x="212" y="62">LLM output, Pydantic:</text>
+    <text x="212" y="78">subqueries + refine/reset</text>
+    <text x="402" y="62">one outing per turn,</text>
+    <text x="402" y="78">searches merged</text>
+    <text x="592" y="62">numbers: band, caps,</text>
+    <text x="592" y="78">area, start, shape</text>
+    <text x="782" y="62">edge indices from</text>
+    <text x="782" y="78">Dijkstra → WalkedEdge</text>
+    <text x="212" y="192">facts + score per</text>
+    <text x="212" y="208">candidate</text>
+    <text x="402" y="192">full record, kept in</text>
+    <text x="402" y="208">memory per conversation</text>
+    <text x="592" y="192">flat cards, JSON over SSE</text>
+    <text x="592" y="208">kind: "loop_search"</text>
+    <text x="782" y="192">frontend/lib/types.ts:29</text>
+    <text x="782" y="208">→ LoopCard props</text>
+  </g>
+  <g stroke="var(--infra)" stroke-width="1.4" fill="none">
+    <path d="M180 60 L196 60" marker-end="url(#d)"/>
+    <path d="M370 60 L386 60" marker-end="url(#d)"/>
+    <path d="M560 60 L576 60" marker-end="url(#d)"/>
+    <path d="M750 60 L766 60" marker-end="url(#d)"/>
+    <path d="M860 100 Q860 125 600 125 Q284 125 284 146" marker-end="url(#d)"/>
+    <path d="M370 190 L386 190" marker-end="url(#d)"/>
+    <path d="M560 190 L576 190" marker-end="url(#d)"/>
+    <path d="M750 190 L766 190" marker-end="url(#d)"/>
+  </g>
+</svg>
+</div>
+
+<h3>The card, field by field</h3>
+<p>Built by <code>_card()</code> (<code>backend/chat/planner.py:939</code>), typed as <code>Loop</code> in <code>frontend/lib/types.ts:29</code>.</p>
+<table>
+  <tr><th>Group</th><th>Fields</th><th>Used by</th></tr>
+  <tr><td>Identity</td><td><code>id</code>, <code>activity</code>, <code>kind: "drawn"</code>, <code>shape</code>, <code>name</code>, <code>ref</code>, <code>destination_name</code>, <code>destination_kind</code>, <code>ordinal</code></td><td>card title, "1st/2nd" in follow-ups</td></tr>
+  <tr><td>Measures</td><td><code>distance_m</code>, <code>ascent_m</code>, <code>descent_m</code>, <code>lowest_m</code>, <code>highest_m</code></td><td>closed and open card figures</td></tr>
+  <tr><td>Surface</td><td><code>surface_dominant</code>, <code>surface</code>, <code>off_road_share</code></td><td>profile colours</td></tr>
+  <tr><td>Difficulty</td><td><code>sac_scale</code>, <code>sac_max</code>, <code>graded_share</code>, <code>mtb_rideable</code>, <code>mtb_scale</code>, <code>bike_blocked_m</code></td><td>walk/ride grades, warning</td></tr>
+  <tr><td>Start</td><td><code>start_vertex_id</code>, <code>start_names</code>, <code>start_lat</code>, <code>start_lon</code>, <code>car_free</code></td><td>"from …", train icon</td></tr>
+  <tr><td>Continuity</td><td><code>pieces</code>, <code>continuous</code></td><td>pieces note</td></tr>
+  <tr><td>Along the way</td><td><code>pois</code> (at most 8)</td><td>answer text</td></tr>
+  <tr><td>Drawing</td><td><code>geometry</code> (GeoJSON line), <code>profile</code> (distance and elevation arrays), <code>spans</code></td><td>map and elevation chart; removed before the answer call</td></tr>
+  <tr><td>Ranking</td><td><code>score</code></td><td>order only</td></tr>
+</table>
+
+<h2 id="api">10 · API calls and stream events</h2>
+
+<h3>Network calls in one turn</h3>
+<table>
+  <tr><th>From → to</th><th>Call</th><th>When</th></tr>
+  <tr><td>Browser → Supabase Auth</td><td><code>auth.getSession()</code>; token refresh via <code>auth.vaivia.dev/auth/v1/token</code></td><td>before each request, refresh only when expired</td></tr>
+  <tr><td>Browser → gateway</td><td><code>POST /chat</code></td><td>always</td></tr>
+  <tr><td>Gateway → Kong</td><td>JWKS <code>/auth/v1/.well-known/jwks.json</code></td><td>first time and on key rotation (jose caches it)</td></tr>
+  <tr><td>Gateway → Postgres</td><td><code>SELECT tokens_used FROM daily_quotas</code></td><td>every <code>/chat</code></td></tr>
+  <tr><td>Gateway → backend</td><td><code>POST /chat</code> (proxied, plus trusted headers)</td><td>always</td></tr>
+  <tr><td>Backend → Postgres</td><td>about 6 statements before the answer, 3–5 after</td><td>always</td></tr>
+  <tr><td>Backend → OpenAI</td><td><code>chat.completions.create</code> (plan)</td><td>unless a chip was clicked</td></tr>
+  <tr><td>Backend → OpenAI</td><td><code>embeddings.create</code></td><td>only for a theme search</td></tr>
+  <tr><td>Backend → Neo4j</td><td>named Cypher templates via <code>Neo4jClient.run_named</code></td><td>only for searches or a place-name fallback</td></tr>
+  <tr><td>Backend → OpenAI</td><td><code>chat.completions.create(stream=True)</code> (answer)</td><td>unless the turn is a clarify or a chip</td></tr>
+  <tr><td>Browser → OSM tiles</td><td><code>tile.openstreetmap.org/{z}/{x}/{y}.png</code></td><td>only when you open a card</td></tr>
+</table>
+
+<h3>SSE events, in order</h3>
+<table>
+  <tr><th>Event</th><th>Data</th><th>Frontend reaction</th></tr>
+  <tr><td><code>conversation</code></td><td><code>{conversation_id}</code></td><td>stores the id for the next turn</td></tr>
+  <tr><td><code>intent</code></td><td><code>{subqueries:[…]}</code></td><td>none (parsed, then ignored)</td></tr>
+  <tr><td><code>results</code></td><td><code>{kind, answered_count: 5, reading, loops, total_loops, drawn, assumptions, counts, relaxed?}</code>, or <code>trails</code> for a search, or <code>clarification</code> + <code>suggestions</code></td><td><b>renders the cards</b></td></tr>
+  <tr><td><code>token</code> × n</td><td><code>{delta}</code></td><td>appends to the answer text</td></tr>
+  <tr><td><code>done</code></td><td><code>{conversation_id, message_id, usage}</code></td><td>stops the spinner, shows feedback</td></tr>
+  <tr><td><code>error</code></td><td><code>{error, message}</code></td><td>shows an error notice</td></tr>
+</table>
+
+<h2 id="stores">11 · What each store sees per turn</h2>
+
+<table>
+  <tr><th>Store</th><th>Read</th><th>Written</th></tr>
+  <tr><td>Postgres (Supabase), via <code>asyncpg</code>, pool of 5</td><td><code>daily_quotas</code> (twice: gateway and backend), <code>conversations</code> owner, <code>messages</code> history and standing plan</td><td><code>conversations</code> (new chats), <code>messages</code> × 2, <code>usage_ledger</code> × 1–2, <code>daily_quotas</code> upsert</td></tr>
+  <tr><td>Route pack</td><td>nothing per turn; all in memory since startup</td><td>never (read-only mount)</td></tr>
+  <tr><td>Backend memory</td><td><code>outing_docs</code> for follow-ups</td><td><code>outing_docs[conversation_id]</code></td></tr>
+  <tr><td>Neo4j</td><td>nothing on a plain route ask; <code>:Trail</code>, <code>:POI</code>, <code>:Segment</code>, <code>:Region</code> on searches</td><td>nothing</td></tr>
+  <tr><td>PostGIS</td><td>nothing; it only feeds the pipeline that builds the pack</td><td>nothing</td></tr>
+</table>
+
+<h2 id="packages">12 · Packages and dependencies</h2>
+
+<table>
+  <tr><th>Area</th><th>Package</th><th>Version</th><th>Role in this slice</th></tr>
+  <tr><td rowspan="4"><span class="badge b0">FRONTEND</span></td><td><code>next</code></td><td>^15.5.27</td><td>static export, <code>next/dynamic</code> for the map</td></tr>
+  <tr><td><code>react</code>, <code>react-dom</code></td><td>^19.0.0</td><td>components and state</td></tr>
+  <tr><td><code>@supabase/supabase-js</code></td><td>^2.47.10</td><td>login and the access token</td></tr>
+  <tr><td><code>maplibre-gl</code></td><td>^6.11.2</td><td>the card map</td></tr>
+  <tr><td rowspan="6"><span class="badge b1">GATEWAY</span></td><td><code>fastify</code></td><td>^5.12.5</td><td>server, hooks</td></tr>
+  <tr><td><code>@fastify/http-proxy</code></td><td>^11.6.0</td><td>streams to the backend (via <code>@fastify/reply-from</code> and <code>undici</code>)</td></tr>
+  <tr><td><code>@fastify/rate-limit</code></td><td>^10.2.1</td><td>60 per minute</td></tr>
+  <tr><td><code>@fastify/cors</code></td><td>^10.0.1</td><td>browser origin check</td></tr>
+  <tr><td><code>jose</code></td><td>^5.9.6</td><td>JWT check against JWKS</td></tr>
+  <tr><td><code>pg</code></td><td>^8.13.1</td><td>quota read</td></tr>
+  <tr><td rowspan="7"><span class="badge b2">BACKEND</span></td><td><code>fastapi</code> (starlette)</td><td>0.141.1 (1.6.0)</td><td>route, <code>StreamingResponse</code></td></tr>
+  <tr><td><code>uvicorn[standard]</code></td><td>0.52.3</td><td>server (uvloop, httptools)</td></tr>
+  <tr><td><code>pydantic</code>, <code>pydantic-settings</code></td><td>2.13.4, 2.15.0</td><td>request model, plan schema, settings</td></tr>
+  <tr><td><code>openai</code></td><td>3.1.0</td><td><code>AsyncOpenAI</code> for plan, answer, embeddings</td></tr>
+  <tr><td><code>asyncpg</code></td><td>0.31.0</td><td>Postgres</td></tr>
+  <tr><td><code>neo4j</code></td><td>6.2.0</td><td>Bolt driver, read-only routing</td></tr>
+  <tr><td><code>vaivia-routes</code></td><td>path <code>../shared/routes</code></td><td>the engine</td></tr>
+  <tr><td rowspan="2"><span class="badge b3">ENGINE</span></td><td><code>numpy</code></td><td>2.x (≥ 1.26)</td><td>pack arrays</td></tr>
+  <tr><td><code>scipy</code></td><td>1.17–1.18 (≥ 1.11)</td><td>sparse graph, Dijkstra</td></tr>
+</table>
+<p>Frontend and gateway versions are the ranges in <code>package.json</code>. Backend versions are the ones locked in <code>backend/uv.lock</code>. External services: OpenAI (<code>gpt-4o-mini</code> for plan and answer, <code>text-embedding-3-small</code> at 1,536 dimensions), Supabase Auth, OpenStreetMap tiles, Cloudflare Pages and Tunnel.</p>
+
+<h2 id="timings">13 · Timings we have, and the ones we don't</h2>
+
+<table>
+  <tr><th>Step</th><th>Time</th><th>Source</th></tr>
+  <tr><td>Pack load and validate (startup)</td><td>210 ms</td><td><code>docs/route-design.md</code>, dev machine, 2026-09-11</td></tr>
+  <tr><td><code>Network.build</code> per activity (startup)</td><td>~140 ms</td><td>same</td></tr>
+  <tr><td>One point-to-point route</td><td>26–30 ms</td><td>same</td></tr>
+  <tr><td>One 10 km loop draw</td><td>165 ms median, 225 ms p90</td><td>same</td></tr>
+  <tr><td>Out-and-back with a different return</td><td>213 ms</td><td>same</td></tr>
+  <tr><td>Network rebuild when surfaces are avoided</td><td>~140 ms</td><td>comment, <code>planner.py:393</code></td></tr>
+  <tr><td><code>resolve_place</code></td><td>~30 ms</td><td>comment, <code>orchestrator.py:514</code></td></tr>
+</table>
+<p class="warntag">Not measured anywhere: the two OpenAI calls, time to the <code>results</code> event, time to the first answer word, and the whole turn. The logs record <code>duration_ms</code> per request (<code>RequestContextMiddleware</code>), but nobody has collected it yet.</p>
+
+<h2 id="notes">14 · Things worth knowing</h2>
+
+<div class="take t2">
+  <h4>Design choices you can see in this slice</h4>
+  <ul>
+    <li><b>Two quota checks.</b> The gateway turns over-quota users away before the backend does any work. The backend checks again because the rule is "no OpenAI call once the cap is spent", and it is the one that writes the ledger.</li>
+    <li><b>Cards before prose.</b> <code>results</code> goes out before the answer call starts, so the routes show while the model is still writing.</li>
+    <li><b>The model sees less than the UI.</b> <code>_answer_view()</code> sends only the first 5 cards, without geometry, profile or spans. That keeps the answer call small.</li>
+    <li><b>Engine off the event loop.</b> <code>asyncio.to_thread</code> keeps one slow draw from blocking other users' streams.</li>
+  </ul>
+</div>
+
+<div class="take t1">
+  <h4>Loose ends found while tracing</h4>
+  <ul>
+    <li>The <code>intent</code> event is sent and parsed, but no component uses it.</li>
+    <li>There is no way to cancel a request from the UI: <code>sendChat</code> takes a <code>signal</code>, but <code>ChatPanel</code> never passes one.</li>
+    <li>The gateway forwards your original <code>Authorization</code> header to the backend as well as the trusted <code>x-user-*</code> headers. No backend code reads it.</li>
+    <li>If the gateway's quota read fails, the request goes through. The backend check still stops it.</li>
+    <li>Route documents live only in backend memory (<code>outing_docs</code>, 50 conversations). After a redeploy, saving a route from an earlier chat asks the user to draw it again (<code>orchestrator.py:179</code>).</li>
+    <li><code>Pack.decode</code> runs about 8 times per ask; noted as open in <code>docs/plans/simplify-repo.md</code>.</li>
+  </ul>
+</div>
+
+</main>
+</body>
+</html>
