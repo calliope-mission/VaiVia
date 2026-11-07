@@ -29,7 +29,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # opened it ourselves.
     owns_client = getattr(app.state, "db", None) is None
     if owns_client:
-        app.state.db = Neo4jClient()
+        if (
+            settings.catalogue_query_builder != "baseline"
+            and settings.catalogue_readiness_path
+        ):
+            import asyncio
+            from pathlib import Path
+
+            from catalogue_query.serving import ServingGraph
+
+            app.state.db = await asyncio.to_thread(
+                ServingGraph, Path(settings.catalogue_readiness_path)
+            )
+        else:
+            app.state.db = Neo4jClient()
         await app.state.db.connect()
         logger.info("backend started", extra={"neo4j_uri": settings.neo4j_uri})
 
@@ -77,11 +90,128 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else:
             app.state.favorites = favorites.InMemoryFavorites()
 
+    owns_catalogue_pool = False
+    if (
+        settings.route_mode == "catalogue"
+        and getattr(app.state, "catalogue", None) is None
+    ):
+        from urllib.parse import urlparse
+
+        import asyncpg
+
+        from chat.catalogue import CatalogueService, CatalogueStore
+
+        target = urlparse(settings.parco_database_url)
+        if (
+            target.path != "/vaivia_parco"
+            or target.hostname not in ("localhost", "127.0.0.1", "vaivia-parco-postgis")
+            or (target.hostname != "vaivia-parco-postgis" and target.port != 55433)
+        ):
+            raise RuntimeError(
+                "catalogue mode requires the explicit isolated PARCO_DATABASE_URL"
+            )
+        app.state.catalogue_pool = await asyncpg.create_pool(
+            settings.parco_database_url,
+            min_size=1,
+            max_size=5,
+            server_settings={
+                "default_transaction_read_only": "on",
+                "statement_timeout": "3000",
+            },
+        )
+        owns_catalogue_pool = True
+        app.state.catalogue = CatalogueService(
+            app.state.db,
+            CatalogueStore(app.state.catalogue_pool),
+            settings.catalogue_territory,
+        )
+
+    owns_fit_pool = False
+    if settings.catalogue_query_builder != "baseline":
+        import json
+        from pathlib import Path
+        from urllib.parse import urlparse
+
+        from vaivia_routes.catalogue import content_hash
+
+        from catalogue_query.guard import CypherGuard
+        from catalogue_query.store import DatabaseStore
+
+        if not settings.catalogue_readiness_path:
+            raise RuntimeError(
+                "experimental catalogue needs a verified readiness report"
+            )
+        import asyncio
+
+        report = json.loads(
+            await asyncio.to_thread(
+                Path(settings.catalogue_readiness_path).read_text, encoding="utf-8"
+            )
+        )
+        readiness = report.get("body", {})
+        if report.get("content_hash") != content_hash(readiness):
+            raise RuntimeError("catalogue readiness report hash mismatch")
+        if settings.catalogue_query_builder == "a" and not readiness.get(
+            "A_S0_S5_passed"
+        ):
+            raise RuntimeError(
+                "A requires successful parser and serving-isolation gates"
+            )
+        fit_pool = None
+        if settings.catalogue_query_builder == "c":
+            target = urlparse(settings.catalogue_fit_database_url)
+            if (
+                target.hostname
+                not in ("localhost", "127.0.0.1", "vaivia-parco-postgis")
+                or target.path != "/vaivia_parco"
+                or (target.hostname != "vaivia-parco-postgis" and target.port != 55433)
+            ):
+                raise RuntimeError("C requires the isolated fit-view reader URL")
+            import asyncpg
+
+            fit_pool = await asyncpg.create_pool(
+                settings.catalogue_fit_database_url,
+                min_size=1,
+                max_size=5,
+                server_settings={
+                    "default_transaction_read_only": "on",
+                    "statement_timeout": "500",
+                },
+            )
+            from catalogue_query.privileges import FIT_READER_CHECK
+
+            allowed = await fit_pool.fetchval(FIT_READER_CHECK)
+            if not allowed:
+                await fit_pool.close()
+                raise RuntimeError("C fit reader has excessive or missing privileges")
+            owns_fit_pool = True
+            app.state.catalogue_fit_pool = fit_pool
+        elif (
+            not getattr(app.state.db, "metadata", {}).get("transport") == "docker-exec"
+        ):
+            graph_target = urlparse(settings.neo4j_uri)
+            if (
+                graph_target.hostname
+                not in ("localhost", "127.0.0.1", "vaivia-parco-serving-neo4j")
+                or graph_target.port == 7687
+                and graph_target.hostname != "vaivia-parco-serving-neo4j"
+            ):
+                raise RuntimeError("A/B require an explicit isolated serving graph")
+        app.state.catalogue_query_store = DatabaseStore(
+            app.state.catalogue.store,
+            fit_pool,
+            app.state.db,
+            settings.catalogue_territory,
+            readiness=readiness,
+            guard=CypherGuard(settings.catalogue_parser_url),
+        )
+        app.state.catalogue_guard = CypherGuard(settings.catalogue_parser_url)
+
     # The pack: the routable network the planner draws over. Loading
     # validates every invariant, so a backend that boots is one that routes;
     # production (REQUIRE_PACK) refuses to boot without one — an on-demand
     # product with no network is down, not degraded.
-    if getattr(app.state, "planner", None) is None:
+    if settings.route_mode == "pack" and getattr(app.state, "planner", None) is None:
         if settings.pack_dir:
             from chat.pack_state import load_planner
 
@@ -105,6 +235,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        if owns_fit_pool:
+            await app.state.catalogue_fit_pool.close()
+        if owns_catalogue_pool:
+            await app.state.catalogue_pool.close()
+            app.state.catalogue = None
         if owns_pool:
             await app.state.pg_pool.close()
         if owns_client:

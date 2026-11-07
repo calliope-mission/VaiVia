@@ -156,3 +156,37 @@ describe('drawn answers', () => {
     expect(api.fetchRouteGeoJson).not.toHaveBeenCalled();
   });
 });
+
+
+describe('catalogue refinement caps', () => {
+  const catalogueTurn = (distance = 900, ascent = 20): ChatMessage[] => [{
+    role: 'assistant', content: 'One approved route.', results: {
+      kind: 'loop_search', catalogue: true,
+      loops: [{ ...drawnLoop('pc1-fixture', distance, ascent), kind: 'catalogue' }],
+    },
+  }];
+
+  it.each([
+    ['shorter', 'max_distance_km', 0.675, 0.9],
+    ['less climbing', 'max_ascent_m', 12, 20],
+  ] as const)('tightens a small route with the %s chip', async (label, field, expected, original) => {
+    api.sendChat.mockImplementation(async function* () {
+      yield { type: 'done', usage: { input_tokens: 0, output_tokens: 0 } };
+    });
+    const view = renderPanel(catalogueTurn());
+    const chip = [...view.container.querySelectorAll('.chips button')]
+      .find((button) => button.textContent?.startsWith(label));
+    expect(chip).toBeTruthy();
+    fireEvent.click(chip!);
+    await waitFor(() => expect(api.sendChat).toHaveBeenCalled());
+    const [, , opts] = api.sendChat.mock.calls[0];
+    expect(opts.chip[field]).toBe(expected);
+    expect(opts.chip[field]).toBeLessThan(original);
+  });
+
+  it('does not offer less climbing when the approved route is already flat', () => {
+    const view = renderPanel(catalogueTurn(900, 0));
+    expect([...view.container.querySelectorAll('.chips button')]
+      .some((button) => button.textContent?.startsWith('less climbing'))).toBe(false);
+  });
+});

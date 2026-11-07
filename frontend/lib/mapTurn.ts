@@ -93,3 +93,8 @@ export function focusedRouteId(
   const id = properties?.route_id ?? properties?.id;
   return typeof id === 'string' && id ? id : null;
 }
+
+/** Geometry caches must distinguish reviewed versions of the same route. */
+export function routeCacheKey(route: { id: string; version?: number; geometry_character?: string }): string {
+  return (route.version === undefined ? route.id : `${route.id}@${route.version}`) + (route.geometry_character ? `:${route.geometry_character}` : "");
+}

@@ -21,6 +21,7 @@
 export interface Constraint {
   key: string;
   value: string;
+  label?: string;
 }
 
 export function QueryReading({ reading }: { reading?: Constraint[] }) {
@@ -39,13 +40,13 @@ export function QueryReading({ reading }: { reading?: Constraint[] }) {
           <div className="reading-grid">
             {reading.map((constraint) => (
               <div className="reading-row vv-data" key={constraint.key}>
-                <span className="vv-data-key">{constraint.key}</span>
+                <span className="vv-data-key">{constraint.label ?? constraint.key}</span>
                 <span className="reading-value">{constraint.value}</span>
               </div>
             ))}
           </div>
           <p className="reading-edit vv-body-sm">
-            Not editable yet — ask again in different words to change it.
+            Ask a refinement to change these constraints.
           </p>
         </>
       )}

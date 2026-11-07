@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { fetchRouteDetail } from './api';
+import { routeCacheKey } from './mapTurn';
 import type { RouteDetail } from './types';
 
 /**
@@ -48,18 +49,19 @@ export function useRouteDetails() {
   // those stay retryable: the card still says "no profile" instead of
   // spinning, but asking again asks again.
   const retryable = useRef<Set<string>>(new Set());
-  async function load(routeId: string): Promise<void> {
-    if (!shouldFetch(details, retryable.current, inFlight.current, routeId)) return;
-    inFlight.current.add(routeId);
+  async function load(routeId: string, version?: number, geometry_character?: string): Promise<void> {
+    const key = routeCacheKey({ id: routeId, version, geometry_character });
+    if (!shouldFetch(details, retryable.current, inFlight.current, key)) return;
+    inFlight.current.add(key);
     try {
-      const detail = await fetchRouteDetail(routeId);
-      retryable.current.delete(routeId);
-      setDetails((entries) => ({ ...entries, [routeId]: detail }));
+      const detail = await fetchRouteDetail(routeId, version, geometry_character);
+      retryable.current.delete(key);
+      setDetails((entries) => ({ ...entries, [key]: detail }));
     } catch {
-      retryable.current.add(routeId);
-      setDetails((entries) => ({ ...entries, [routeId]: null }));
+      retryable.current.add(key);
+      setDetails((entries) => ({ ...entries, [key]: null }));
     } finally {
-      inFlight.current.delete(routeId);
+      inFlight.current.delete(key);
     }
   }
 

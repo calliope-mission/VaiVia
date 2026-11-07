@@ -69,7 +69,9 @@ class OutingIntent(BaseModel):
 
     kind: Literal["outing"] = "outing"
     activity: Literal["hike", "walk", "mtb", "bike"]
-    shape: Literal["loop", "out_and_back", "destination", "traverse"] | None = None
+    shape: (
+        Literal["loop", "out_and_back", "destination", "traverse", "one_way"] | None
+    ) = None
     party: Literal["solo", "adults", "kids", "small_kids"] | None = None
     fitness: Literal["easy", "moderate", "challenging", "expert"] | None = None
     days: Annotated[int, Field(ge=1, le=14)] = 1
@@ -86,9 +88,18 @@ class OutingIntent(BaseModel):
     start: StartSpec = Field(default_factory=StartSpec)
     sleep: Literal["hut", "campsite", "agriturismo", "wild", "any"] | None = None
     area: str | None = None
+    # Public catalogue vocabulary only; resolved/validated server-side.
+    catalogue_character: str | None = None
+    child_age: Annotated[int, Field(ge=0, le=17)] | None = None
+    duration_mode: Literal["approximate", "at_most", "range", "exact"] | None = None
+    duration_basis: Literal["whole_outing", "round_trip", "outbound_only"] | None = None
+    asphalt_share_max: Annotated[float, Field(ge=0, le=1)] | None = None
+    paved_share_max: Annotated[float, Field(ge=0, le=1)] | None = None
+    required_features: list[str] = Field(default_factory=list)
     #: Ordinal of a card earlier in this conversation ("make the second one
     #: shorter") — an ordinal, never an id.
     refine_from: Annotated[int, Field(ge=1, le=20)] | None = None
+    relative_distance: Literal["shorter", "longer"] | None = None
 
     @property
     def waypoint_kinds(self) -> list[str]:

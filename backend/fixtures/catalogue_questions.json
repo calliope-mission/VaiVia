@@ -1,0 +1,1580 @@
+[
+  {
+    "id": "maresana_family_1h",
+    "question": "A 1-hour walk with kids from Maresana",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Maresana"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "maresana_bike_1h",
+    "question": "A 1-hour bike ride from Maresana",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Maresana"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "maresana_summit_2h",
+    "question": "A 2-hour hike to a peak from Maresana",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Maresana"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "maresana_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Maresana",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Maresana"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "via_maresana_family_1h",
+    "question": "A 1-hour walk with kids from Via Maresana",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Via Maresana"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "via_maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "via_maresana_bike_1h",
+    "question": "A 1-hour bike ride from Via Maresana",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Via Maresana"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "via_maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "via_maresana_summit_2h",
+    "question": "A 2-hour hike to a peak from Via Maresana",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Via Maresana"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "via_maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "via_maresana_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Via Maresana",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Via Maresana"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "via_maresana"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "citta_alta_family_1h",
+    "question": "A 1-hour walk with kids from Città Alta",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Città Alta"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "citta_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "citta_alta_bike_1h",
+    "question": "A 1-hour bike ride from Città Alta",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Città Alta"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "citta_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "citta_alta_summit_2h",
+    "question": "A 2-hour hike to a peak from Città Alta",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Città Alta"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "citta_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "citta_alta_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Città Alta",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Città Alta"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "citta_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valtesse_family_1h",
+    "question": "A 1-hour walk with kids from Valtesse",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Valtesse"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "valtesse"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valtesse_bike_1h",
+    "question": "A 1-hour bike ride from Valtesse",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Valtesse"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "valtesse"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valtesse_summit_2h",
+    "question": "A 2-hour hike to a peak from Valtesse",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Valtesse"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "valtesse"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valtesse_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Valtesse",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Valtesse"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "valtesse"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valverde_family_1h",
+    "question": "A 1-hour walk with kids from Valverde",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Valverde"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "valverde"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valverde_bike_1h",
+    "question": "A 1-hour bike ride from Valverde",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Valverde"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "valverde"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valverde_summit_2h",
+    "question": "A 2-hour hike to a peak from Valverde",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Valverde"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "valverde"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "valverde_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Valverde",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Valverde"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "valverde"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "monterosso_family_1h",
+    "question": "A 1-hour walk with kids from Monterosso",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Monterosso"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "monterosso"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "monterosso_bike_1h",
+    "question": "A 1-hour bike ride from Monterosso",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Monterosso"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "monterosso"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "monterosso_summit_2h",
+    "question": "A 2-hour hike to a peak from Monterosso",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Monterosso"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "monterosso"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "monterosso_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Monterosso",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Monterosso"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "monterosso"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "sorisole_family_1h",
+    "question": "A 1-hour walk with kids from Sorisole",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Sorisole"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "sorisole"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "sorisole_bike_1h",
+    "question": "A 1-hour bike ride from Sorisole",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Sorisole"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "sorisole"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "sorisole_summit_2h",
+    "question": "A 2-hour hike to a peak from Sorisole",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Sorisole"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "sorisole"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "sorisole_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Sorisole",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Sorisole"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "sorisole"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "ponteranica_alta_family_1h",
+    "question": "A 1-hour walk with kids from Ponteranica Alta",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Ponteranica Alta"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "ponteranica_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "ponteranica_alta_bike_1h",
+    "question": "A 1-hour bike ride from Ponteranica Alta",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Ponteranica Alta"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "ponteranica_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "ponteranica_alta_summit_2h",
+    "question": "A 2-hour hike to a peak from Ponteranica Alta",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Ponteranica Alta"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "ponteranica_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "ponteranica_alta_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Ponteranica Alta",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Ponteranica Alta"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "ponteranica_alta"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "rosciano_family_1h",
+    "question": "A 1-hour walk with kids from Rosciano",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Rosciano"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "rosciano"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "rosciano_bike_1h",
+    "question": "A 1-hour bike ride from Rosciano",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Rosciano"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "rosciano"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "rosciano_summit_2h",
+    "question": "A 2-hour hike to a peak from Rosciano",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Rosciano"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "rosciano"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "rosciano_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Rosciano",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Rosciano"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "rosciano"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "paladina_family_1h",
+    "question": "A 1-hour walk with kids from Paladina",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Paladina"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "paladina"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "paladina_bike_1h",
+    "question": "A 1-hour bike ride from Paladina",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Paladina"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "paladina"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "paladina_summit_2h",
+    "question": "A 2-hour hike to a peak from Paladina",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Paladina"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "paladina"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "paladina_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Paladina",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Paladina"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "paladina"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "torre_boldone_family_1h",
+    "question": "A 1-hour walk with kids from Torre Boldone",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Torre Boldone"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "torre_boldone"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "torre_boldone_bike_1h",
+    "question": "A 1-hour bike ride from Torre Boldone",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Torre Boldone"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "torre_boldone"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "torre_boldone_summit_2h",
+    "question": "A 2-hour hike to a peak from Torre Boldone",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Torre Boldone"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "torre_boldone"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "torre_boldone_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Torre Boldone",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Torre Boldone"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "torre_boldone"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "alzano_lombardo_family_1h",
+    "question": "A 1-hour walk with kids from Alzano Lombardo",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "family_1h",
+      "start": {
+        "mode": "named",
+        "name": "Alzano Lombardo"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "alzano_lombardo"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "alzano_lombardo_bike_1h",
+    "question": "A 1-hour bike ride from Alzano Lombardo",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "catalogue_character": "bike_1h",
+      "start": {
+        "mode": "named",
+        "name": "Alzano Lombardo"
+      }
+    },
+    "expected": {
+      "character": "bike_1h",
+      "starts": [
+        "alzano_lombardo"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "alzano_lombardo_summit_2h",
+    "question": "A 2-hour hike to a peak from Alzano Lombardo",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "catalogue_character": "summit_2h",
+      "start": {
+        "mode": "named",
+        "name": "Alzano Lombardo"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "alzano_lombardo"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "alzano_lombardo_nature_to_restaurant",
+    "question": "A nature walk to a restaurant from Alzano Lombardo",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ],
+      "catalogue_character": "nature_to_restaurant",
+      "start": {
+        "mode": "named",
+        "name": "Alzano Lombardo"
+      }
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "starts": [
+        "alzano_lombardo"
+      ]
+    },
+    "behaviour": "At least one approved match, or an honest none with explicit constraints/reason."
+  },
+  {
+    "id": "kids_synonym",
+    "question": "An hour-long stroll with the children",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1
+    },
+    "expected": {
+      "character": "family_1h"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "five_year_old",
+    "question": "A 1-hour walk with a 5-year-old",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "child_age": 5
+    },
+    "expected": {
+      "character": "family_1h"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "family_loop",
+    "question": "A one-hour family loop from Valtesse",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "shape": "loop",
+      "start": {
+        "mode": "named",
+        "name": "Valtesse"
+      }
+    },
+    "expected": {
+      "character": "family_1h",
+      "starts": [
+        "valtesse"
+      ]
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "under_hour",
+    "question": "A walk with children taking under 60 minutes",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "max_hours": 1,
+      "duration_mode": "at_most"
+    },
+    "expected": {
+      "character": "family_1h",
+      "time_max": 60
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "under_two_km",
+    "question": "A walk with kids of at most 2 km",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "max_distance_km": 2
+    },
+    "expected": {
+      "character": "family_1h",
+      "distance_max": 2000
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "bike_gravel",
+    "question": "An hour cycling, preferably gravel",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1
+    },
+    "expected": {
+      "character": "bike_1h"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "asphalt_margin",
+    "question": "An hour bike loop with no asphalt",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "shape": "loop",
+      "surface_exclusions": [
+        "asphalt"
+      ]
+    },
+    "expected": {
+      "character": "bike_1h",
+      "asphalt_max": 0.2
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "asphalt_ten",
+    "question": "An hour bike ride, no asphalt and no more than 10% asphalt",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "surface_exclusions": [
+        "asphalt"
+      ],
+      "asphalt_share_max": 0.1
+    },
+    "expected": {
+      "character": "bike_1h",
+      "asphalt_max": 0.1
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "asphalt_zero",
+    "question": "An hour bike ride with absolutely zero asphalt",
+    "intent": {
+      "activity": "bike",
+      "min_hours": 1,
+      "max_hours": 1,
+      "asphalt_share_max": 0
+    },
+    "expected": {
+      "character": "bike_1h",
+      "asphalt_max": 0
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "summit_total",
+    "question": "A 2-hour mountain outing to a peak, including return",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "duration_basis": "round_trip"
+    },
+    "expected": {
+      "character": "summit_2h"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "canto_alto",
+    "question": "A two-hour round trip to Canto Alto",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass",
+          "name": "Canto Alto"
+        }
+      ],
+      "duration_basis": "round_trip"
+    },
+    "expected": {
+      "character": "summit_2h",
+      "destination": "canto alto"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "peak_loop",
+    "question": "A two-hour hike loop passing a summit",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "shape": "loop"
+    },
+    "expected": {
+      "character": "summit_2h"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "citta_alta",
+    "question": "A 2-hour hike to a peak from Città Alta",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 2,
+      "max_hours": 2,
+      "waypoints": [
+        {
+          "kind": "peak",
+          "role": "pass"
+        }
+      ],
+      "start": {
+        "mode": "named",
+        "name": "Città Alta"
+      }
+    },
+    "expected": {
+      "character": "summit_2h",
+      "starts": [
+        "citta_alta"
+      ]
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "restaurant_45",
+    "question": "A 45-minute nature walk to a restaurant",
+    "intent": {
+      "activity": "walk",
+      "catalogue_character": "nature_to_restaurant",
+      "min_hours": 0.75,
+      "max_hours": 0.75,
+      "waypoints": [
+        {
+          "kind": "restaurant",
+          "role": "eat"
+        }
+      ]
+    },
+    "expected": {
+      "character": "nature_to_restaurant"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "agriturismo",
+    "question": "A nature walk to an agriturismo, 30 to 60 minutes",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "agriturismo",
+          "role": "eat"
+        }
+      ]
+    },
+    "expected": {
+      "character": "nature_to_restaurant"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "cafe_return",
+    "question": "A nature walk to a café, 30 to 60 minutes one way, show a return option",
+    "intent": {
+      "activity": "walk",
+      "min_hours": 0.5,
+      "max_hours": 1,
+      "duration_mode": "range",
+      "duration_basis": "outbound_only",
+      "waypoints": [
+        {
+          "kind": "cafe",
+          "role": "eat"
+        }
+      ],
+      "required_features": [
+        "separate_return_option"
+      ]
+    },
+    "expected": {
+      "character": "nature_to_restaurant",
+      "feature": "separate_return_option"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "shade_near",
+    "question": "A one-hour walk with kids near me, preferably shaded",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "start": {
+        "mode": "here"
+      },
+      "theme": "forest"
+    },
+    "expected": {
+      "character": "family_1h",
+      "start_count": 3
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately.",
+    "near": [
+      45.717,
+      9.663
+    ]
+  },
+  {
+    "id": "missing_location",
+    "question": "A one-hour family walk near me",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "start": {
+        "mode": "here"
+      }
+    },
+    "expected": {
+      "clarification": true
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "only_shade",
+    "question": "A one-hour walk with kids, only continuously shaded paths",
+    "intent": {
+      "activity": "walk",
+      "party": "kids",
+      "min_hours": 1,
+      "max_hours": 1,
+      "required_features": [
+        "continuous_shade"
+      ]
+    },
+    "expected": {
+      "character": "family_1h",
+      "feature": "continuous_shade"
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately."
+  },
+  {
+    "id": "refine_shorter",
+    "question": "Make the second one shorter, keep no asphalt",
+    "intent": {
+      "activity": "bike",
+      "refine_from": 2,
+      "relative_distance": "shorter"
+    },
+    "expected": {
+      "character": "bike_1h",
+      "asphalt_max": 0.2,
+      "distance_max": 8000
+    },
+    "behaviour": "Hard constraints remain in force; alternatives are labelled separately.",
+    "standing": {
+      "activity": "bike",
+      "max_distance_km": 10,
+      "surface_exclusions": [
+        "asphalt"
+      ]
+    },
+    "previous_cards": [
+      {
+        "character": "bike_1h",
+        "start_name": "Maresana",
+        "distance_m": 12000
+      },
+      {
+        "character": "bike_1h",
+        "start_name": "Maresana",
+        "distance_m": 10000
+      }
+    ]
+  }
+]

@@ -1,0 +1,263 @@
+schema_version: 2
+territory: parco_dei_colli
+defaults:
+  keep_per_start_character:
+    target: 3
+    maximum: 4
+  maximum_shared_length_fraction: 0.4
+  explicit_no_asphalt_max_share: 0.2
+  buffer_m: 2000
+  maximum_snap_m: 30
+  maximum_attempts: 400
+  bearings: 16
+  duration_targets: 5
+time_models:
+  adult_walk:
+    flat_kmh: 4
+    ascent_mh: 300
+    descent_mh: 500
+    aggregation: per_section
+  child_walk:
+    base: adult_walk
+    multiplier: 1.5
+  bike:
+    flat_kmh:
+      paved: 18
+      gravel: 14
+      ground: 10
+      unknown: 8
+    minimum_kmh: 3
+    maximum_kmh: 22
+    gradient_bands:
+    - max_absolute_gradient: 0.02
+      uphill_factor: 1
+      downhill_factor: 1
+    - max_absolute_gradient: 0.05
+      uphill_factor: 0.75
+      downhill_factor: 1.1
+    - max_absolute_gradient: 0.1
+      uphill_factor: 0.5
+      downhill_factor: 0.9
+    - max_absolute_gradient: null
+      uphill_factor: 0.3
+      downhill_factor: 0.6
+    unknown_flat_kmh_bounds:
+    - 8
+    - 18
+common_rules:
+- field: continuous
+  op: equals
+  value: true
+- field: legal_foot_or_bike
+  op: equals
+  value: true
+- field: territory_valid
+  op: equals
+  value: true
+- field: profile_complete
+  op: equals
+  value: true
+- field: evidence_complete
+  op: equals
+  value: true
+- field: loop_retrace_share
+  op: max
+  value: 0.2
+characters:
+  family_1h:
+    description: A 1-hour walk with kids
+    activity: walk
+    time_model: child_walk
+    duration_minutes:
+    - 45
+    - 75
+    duration_basis: whole_outing
+    rules:
+    - field: shape
+      op: in
+      value:
+      - loop
+      - out_and_back
+    - field: distance_m
+      op: max
+      value: 3000
+    - field: ascent_m
+      op: max
+      value: 100
+    - field: sac_max_rank
+      op: max
+      value: 1
+    - field: exposed
+      op: equals
+      value: false
+    - field: rolling_50m_gradient_max
+      op: max
+      value: 0.15
+    prefer:
+    - playground
+    - drinking_water
+    - meadow
+    - forest
+    - animals
+    - firm_surface
+    - few_road_crossings
+    party: kids
+    routing_costs:
+      road_multiplier: 2
+      asphalt_multiplier: 1.2
+    party_age_years:
+    - 5
+    - 8
+  bike_1h:
+    description: A 1-hour bike ride
+    activity: bike
+    time_model: bike
+    duration_minutes:
+    - 50
+    - 70
+    duration_basis: whole_outing
+    rules:
+    - field: shape
+      op: equals
+      value: loop
+    - field: bicycle_legal_entire_route
+      op: equals
+      value: true
+    - field: mtb_max_rank
+      op: max
+      value: 1
+    - field: park_cycling_rules_verified
+      op: equals
+      value: true
+    - field: rolling_50m_gradient_max
+      op: max
+      value: 0.2
+    prefer:
+    - gravel
+    - trail
+    preference_targets:
+      asphalt_share_max: 0.4
+    routing_costs:
+      road_multiplier: 2
+      asphalt_multiplier: 2
+  summit_2h:
+    description: A 2-hour hike to a peak
+    activity: walk
+    time_model: adult_walk
+    duration_minutes:
+    - 105
+    - 135
+    duration_basis: round_trip
+    rules:
+    - field: shape
+      op: in
+      value:
+      - loop
+      - out_and_back
+    - field: features
+      op: contains
+      value: peak
+    - field: sac_max_rank
+      op: max
+      value: 2
+    - field: peak_access_verified
+      op: equals
+      value: true
+    prefer:
+    - loop
+    - viewpoint
+    preference_targets:
+      preferred_shape: loop
+    routing_costs:
+      road_multiplier: 2
+      asphalt_multiplier: 1.2
+  nature_to_restaurant:
+    description: A nature walk to a restaurant
+    activity: walk
+    time_model: adult_walk
+    duration_minutes:
+    - 30
+    - 60
+    duration_basis: outbound_only
+    rules:
+    - field: shape
+      op: equals
+      value: one_way
+    - field: asphalt_upper_share
+      op: max
+      value: 0.2
+    - field: venue_access_distance_m
+      op: max
+      value: 50
+    - field: accessible_venue_connection
+      op: equals
+      value: true
+    - field: food_destination
+      op: equals
+      value: true
+    - field: sac_max_rank
+      op: max
+      value: 2
+    - field: exposed
+      op: equals
+      value: false
+    - field: return_legal
+      op: equals
+      value: true
+    - field: return_sac_max_rank
+      op: max
+      value: 2
+    - field: return_exposed
+      op: equals
+      value: false
+    prefer:
+    - forest
+    - meadow
+    - separate_return_option
+    routing_costs:
+      road_multiplier: 4
+      asphalt_multiplier: 6
+scoring:
+  landscape: 0.35
+  unpaved: 0.3
+  viewpoint: 0.15
+  character: 0.2
+  road_penalty: 0.2
+  asphalt_penalty: 0.15
+  character_asphalt_penalty: 0.25
+segment_aggregates:
+  dog_access:
+    source_tag: dog
+    reducer: all
+    values:
+      'yes': true
+      designated: true
+      permissive: true
+      leashed: true
+      'no': false
+      private: false
+  minimum_width_m:
+    source_tag: width
+    reducer: min
+    numeric: true
+  worst_smoothness_rank:
+    source_tag: smoothness
+    reducer: max
+    values:
+      excellent: 0
+      good: 1
+      intermediate: 2
+      bad: 3
+      very_bad: 4
+      horrible: 5
+      very_horrible: 6
+      impassable: 7
+preset_version: reviewed-v3-2026-11-07
+time_model_version: sections-bicycle-bounds-v1
+elevation_method_version: native-profile-exact-windows-v2-calibration-required
+calibration:
+  minimum_outings_per_character: 3
+  maximum_median_absolute_error: 0.15
+  maximum_single_absolute_error: 0.25
+  proxy_samples_per_rule: 20
+  status: required_before_publication

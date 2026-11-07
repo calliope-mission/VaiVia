@@ -10,6 +10,7 @@ applied to a real database.
 from pathlib import Path
 
 from graph.neo4j_client import split_statements, strip_line_comments
+from graph.query_loader import parse
 
 GRAPH_DIR = Path(__file__).resolve().parent.parent / "graph"
 
@@ -55,7 +56,13 @@ def test_strip_line_comments_keeps_code_before_the_comment():
 def test_every_repo_cypher_file_splits_into_runnable_statements():
     """No statement may begin with prose -- the symptom the original bug had."""
     for path in sorted(GRAPH_DIR.glob("*.cypher")):
-        for statement in split_statements(path.read_text(encoding="utf-8")):
+        source = path.read_text(encoding="utf-8")
+        if path.name == "catalogue_query_fragments.cypher":
+            # These closed expressions are composed and parser-tested by S0;
+            # the normal loader must expose none as runnable named queries.
+            assert "// fragment:" in source and parse(source) == {}
+            continue
+        for statement in split_statements(source):
             first = statement.split(None, 1)[0].upper().lstrip("(")
             assert first in {
                 "CREATE",

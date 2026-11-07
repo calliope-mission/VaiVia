@@ -1,0 +1,11 @@
+{
+  "route-characters-and-admin-review.md": "6437b35a500fb2bbcf612fc612751ab1bdced8b26d500b5a304ea01a8cc9c973",
+  "vaivia-ontology-model-v0.2.md": "a8203adbe7edee9f458f6eed86d1904729317a6c0c8be6c94549332651c6fbe7",
+  "fixture.json": "acebd5496eab41eff17af7551379e082f50e4b5d9178055ede52daf41ded3c83",
+  "gold_cases.json": "1f6f1018cd259cb01bd2cce504f60af4c609229c1248674b1a4f17793d35e5d3",
+  "reference_eval.py": "24f9859c2bea05f9cd35256509f8e995ec293815d7da82c0c76312a62154cf27",
+  "VaiVia Proposal A (revised) ReAct agent with LLM-authored restricted Cypher.md": "be80cdc7521ed530ea2c83fe16737c41bfbc0c0acedb70df488178c703d40a46",
+  "VaiVia Proposal B (revised) ReAct agent with deterministic catalogue queries.md": "8378ca36610820960d94090dc4c56f9d428c96597dd9e2ab6401a91fa2565e49",
+  "VaiVia Proposal C typed query IR, deterministic compiler, exception-only agent.md": "c8a7f6c15cbf6df1b4649fd383b39f7a707ee7f578c39b4d56771de3b9f0f6f0",
+  "VaiVia query-builder evaluation module.md": "7dabff16a5f2ed5220ad4bba200955609b00932f48efdca1f401684f46e7e704"
+}

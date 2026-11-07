@@ -401,3 +401,8 @@ rather than the index.
 Related: the review bundle rule in `docs/decisions.md` exists for the same class of
 problem — an artefact that lags its source is worse than none, because it looks
 current.
+
+
+## Catalogue release consistency
+
+Catalogue mode must use the isolated PostGIS and Neo4j settings together. A changed, withdrawn or missing approved version returns unavailable instead of a false none or another version’s geometry. Unknown hard evidence blocks approval; surface unknowns count against explicit asphalt/paving limits. Live prompt validation currently needs a replacement for the expired local model key. See [catalogue operation](parco-dei-colli.md).

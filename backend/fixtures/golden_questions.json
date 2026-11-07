@@ -795,5 +795,30 @@
    }
   },
   "pack_run_id": "pack-parity"
+ },
+ {
+  "id": "g70",
+  "question": "a walk with a 5-year-old child",
+  "expect": {
+   "outing.party": "kids",
+   "outing.child_age": 5
+  }
+ },
+ {
+  "id": "g71",
+  "question": "a bike ride with at most 10% asphalt",
+  "expect": {
+   "outing.activity": "bike",
+   "outing.asphalt_share_max": 0.1
+  }
+ },
+ {
+  "id": "g72",
+  "question": "a walk of exactly 45 minutes",
+  "expect": {
+   "outing.duration_mode": "exact",
+   "outing.min_hours": 0.75,
+   "outing.max_hours": 0.75
+  }
  }
 ]

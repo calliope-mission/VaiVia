@@ -51,6 +51,20 @@ class Settings(BaseSettings):
     # backend loads it at startup and draws outings over it in-process.
     # Unset -> outing asks are refused in words (dev only; chat/orchestrator.py).
     pack_dir: str | None = None
+    route_mode: Literal["pack", "catalogue"] = "pack"
+    catalogue_territory: str = "parco_dei_colli"
+    parco_database_url: str = ""
+    catalogue_registry_path: str | None = None
+    # Explicit local experiments; baseline and production pack stay unchanged.
+    catalogue_query_builder: Literal["baseline", "a", "b", "c"] = "baseline"
+    catalogue_fit_database_url: str = ""
+    catalogue_readiness_path: str | None = None
+    catalogue_parser_url: str = "http://127.0.0.1:55499"
+    catalogue_live_enabled: bool = False
+    catalogue_turn_max_cost_usd: float | None = None
+    catalogue_input_usd_per_million: float | None = None
+    catalogue_output_usd_per_million: float | None = None
+    catalogue_embedding_usd_per_million: float | None = None
     # Production refuses to boot without a pack (deploy sets REQUIRE_PACK):
     # an on-demand product with no network is not degraded, it is down.
     require_pack: bool = False
@@ -91,6 +105,21 @@ class Settings(BaseSettings):
             raise ValueError(
                 "GATEWAY_SHARED_SECRET must be set when VAIVIA_ENV=production — "
                 "refusing to start a backend any caller could reach"
+            )
+        if self.catalogue_query_builder != "baseline" and (
+            self.route_mode != "catalogue" or self.vaivia_env != "development"
+        ):
+            raise ValueError("query-builder experiments require local catalogue mode")
+        if self.catalogue_live_enabled and any(
+            v is None or v <= 0
+            for v in (
+                self.catalogue_turn_max_cost_usd,
+                self.catalogue_input_usd_per_million,
+                self.catalogue_output_usd_per_million,
+            )
+        ):
+            raise ValueError(
+                "live experiments require a spending cap and frozen prices"
             )
         return self
 

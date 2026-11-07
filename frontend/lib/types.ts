@@ -28,6 +28,22 @@ export interface Trail {
  *  historical — it carries every drawn shape now, not only loops. */
 export interface Loop {
   id: string;
+  version?: number;
+  release_id?: string;
+  match_status?: 'match' | 'alternative';
+  differences?: string[];
+  estimated_minutes?: number;
+  duration_basis?: string;
+  character?: string;
+  geometry_character?: string;
+  catalogue_group?: number;
+  estimated_minutes_range?: [number, number];
+  transport_status?: string;
+  availability?: 'open' | 'closed' | 'unknown';
+  venue?: { name: string | null; kind: string; tags: { opening_hours?: string } } | null;
+  return_options?: { label: string; geometry: GeoJSON.LineString; profile: RouteProfile | null; difficulty?: { sac_scale: string | null; sac_max: string | null; graded_share: number };
+    measures: { distance_m: number; ascent_m: number | null; descent_m?: number | null }; estimated_minutes: number;
+    surface?: Record<string, number> }[];
   activity: string;
   /** 'drawn' for a route the planner drew for this ask. */
   kind: string;
@@ -157,6 +173,13 @@ export interface ChatResults {
    *  when nothing was searched (a clarify turn). */
   reading?: { key: string; value: string }[];
   trails?: Trail[];
+  catalogue?: boolean;
+  catalogue_release_id?: string;
+  catalogue_groups?: { group: number; character: string; outcome: string; eligible_count: number }[];
+  ranking_status?: string;
+  alternatives?: Loop[];
+  no_match_reasons?: string[];
+  unavailable_route_ids?: string[];
   /** Routes drawn for this ask. Render on presence, not on `kind`: a
    *  routes+theme turn is still labelled trail_search. */
   loops?: Loop[];

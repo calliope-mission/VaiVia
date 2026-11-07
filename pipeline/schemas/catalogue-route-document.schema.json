@@ -1,0 +1,459 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vaivia.dev/schemas/catalogue-route-document-3.0.json",
+  "title": "VaiVia validated catalogue route",
+  "description": "PostGIS authoritative catalogue document. Approval separately requires complete hard evidence; needs-review documents may contain explicit unknowns. The existing 2.1 pack document remains supported.",
+  "type": "object",
+  "required": [
+    "geometry",
+    "measures",
+    "surface",
+    "difficulty",
+    "continuity",
+    "profile",
+    "direction",
+    "schema_version",
+    "id",
+    "kind",
+    "shape",
+    "identity",
+    "quality",
+    "places",
+    "provenance",
+    "catalogue"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "geometry": {
+      "type": "object",
+      "description": "The map. WGS84 (EPSG:4326). A MultiLineString is not an error: it is a route this network holds in pieces, and continuity says so.",
+      "required": [
+        "type",
+        "coordinates"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "LineString",
+            "MultiLineString"
+          ]
+        },
+        "coordinates": {
+          "type": "array"
+        }
+      }
+    },
+    "measures": {
+      "type": "object",
+      "description": "duration is deliberately absent: DIN 33466 rates the classic Grigna ascent at 10 h against a guidebook 6-8, so the figure this codebase can compute is one a user would not trust. An absent field invites the calibration; a wrong one ships.",
+      "required": [
+        "distance_m",
+        "ascent_m",
+        "descent_m"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "distance_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ascent_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "null when any edge lacks a profile. Absent is not zero: a partial sum would read as a flat route."
+        },
+        "descent_m": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "lowest_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "highest_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "surface": {
+      "type": "object",
+      "description": "A distribution kept whole, plus a dominant value. '62% unpaved' is a fact about a route; 'unpaved' alone is a claim. Untagged length is reported as 'unknown' rather than renormalised away.",
+      "required": [
+        "distribution",
+        "dominant"
+      ],
+      "properties": {
+        "distribution": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "dominant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "difficulty": {
+      "type": "object",
+      "description": "Two grades, both true: sac_scale is the CHARACTER (hardest grade covering >=5% of the length - a label), sac_max the EXIGENT grade (hardest graded metre, any length - what you must be able to handle; owner rule 2026-08-20). graded_share says how much of the route carries any grade, so sparse grading reads as a mapping fact rather than a failed join. The rule ships with the numbers.",
+      "required": [
+        "sac_scale",
+        "sac_max",
+        "graded_share",
+        "distribution",
+        "rule"
+      ],
+      "properties": {
+        "sac_scale": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "hiking",
+            "mountain_hiking",
+            "demanding_mountain_hiking",
+            "alpine_hiking",
+            "demanding_alpine_hiking",
+            "difficult_alpine_hiking",
+            null
+          ],
+          "description": "The hardest grade covering at least 5% of the length, never the max: 30 m of scramble must not label a 20 km valley walk alpine."
+        },
+        "distribution": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "rule": {
+          "type": "string"
+        },
+        "sac_max": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "hiking",
+            "mountain_hiking",
+            "demanding_mountain_hiking",
+            "alpine_hiking",
+            "demanding_alpine_hiking",
+            "difficult_alpine_hiking",
+            null
+          ],
+          "description": "The hardest graded metre walked, however short."
+        },
+        "graded_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of the length carrying any recognised sac_scale."
+        }
+      }
+    },
+    "continuity": {
+      "type": "object",
+      "required": [
+        "pieces",
+        "continuous",
+        "reason"
+      ],
+      "properties": {
+        "pieces": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "continuous": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "coverage_edge",
+            "network_gap",
+            "unknown",
+            null
+          ],
+          "description": "Why a route is in pieces: the break sits at our ingestion bbox (coverage_edge \u2014 a fact about our bounds, not the route) or inside coverage (network_gap \u2014 a real hole along a named route). unknown when nothing has judged the break yet; null when continuous. Carried, never filtered on: requiring continuity would delete 131 of 752 mapped routes for a clipping artefact."
+        }
+      }
+    },
+    "profile": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The altitude profile, as two parallel arrays of equal length. Null rather than partial when any sample is missing.",
+      "required": [
+        "distance_m",
+        "elevation_m"
+      ],
+      "properties": {
+        "distance_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "elevation_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "direction": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "fwd",
+        "rev",
+        null
+      ],
+      "description": "Which direction of travel this document describes, for shapes where that is the walker's choice; null for an out-and-back or destination route, whose single outing contains both directions. Difficulty differs by direction and directional tags invert, so a loop's two directions are two documents (start/end contract \u00a75)."
+    },
+    "schema_version": {
+      "enum": ["3.0", "3.1"]
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^pc1-[0-9a-f]{24}$"
+    },
+    "kind": {
+      "const": "catalogue"
+    },
+    "shape": {
+      "enum": [
+        "loop",
+        "out_and_back",
+        "one_way",
+        "return"
+      ]
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "name",
+        "activity",
+        "regions"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "activity": {
+          "enum": [
+            "walk",
+            "bike"
+          ]
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "required": [
+        "warnings",
+        "edges_without_profile"
+      ],
+      "properties": {
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edges_without_profile": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "matched_fraction": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "places": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": "string"
+          },
+          "opening_hours": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "sources"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "catalogue": {
+      "type": "object",
+      "required": [
+        "territory",
+        "start_id",
+        "start_name",
+        "start_coordinates",
+        "character",
+        "geometry_id",
+        "config_hash",
+        "estimated_minutes",
+        "duration_basis",
+        "score_components",
+        "official_trails",
+        "destination",
+        "return_options"
+      ],
+      "properties": {
+        "territory": {
+          "type": "string"
+        },
+        "start_id": {
+          "type": "string"
+        },
+        "start_name": {
+          "type": "string"
+        },
+        "start_coordinates": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "character": {
+          "type": "string"
+        },
+        "geometry_id": {
+          "type": "string"
+        },
+        "config_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "estimated_minutes": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "duration_basis": {
+          "enum": [
+            "whole_outing",
+            "round_trip",
+            "outbound_only"
+          ]
+        },
+        "score_components": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        },
+        "official_trails": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "ref",
+              "name"
+            ]
+          }
+        },
+        "destination": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "return_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "label",
+              "geometry",
+              "measures",
+              "estimated_minutes",
+              "profile",
+              "surface"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

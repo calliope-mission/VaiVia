@@ -68,7 +68,7 @@ export function AuthPanel() {
           vai<span className="via">via</span>
         </h1>
       </div>
-      <p className="intro vv-body">Trails around Lecco and Lake Como. Sign in to start.</p>
+      <p className="intro vv-body">{process.env.NEXT_PUBLIC_ROUTE_MODE === 'catalogue' ? 'Approved routes in Parco dei Colli di Bergamo. Sign in to start.' : 'Trails around Lecco and Lake Como. Sign in to start.'}</p>
 
       <form
         onSubmit={(event) => {
