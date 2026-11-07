@@ -30,12 +30,15 @@ workflow. The local console is **http://127.0.0.1:59336**; restart it with
 | Owner's ontology reference | **35/35 passed**, unchanged Python fixture/reference evaluator. These are not executions of the document's Cypher against Neo4j. |
 | Reviewed database contract | **22/22 passed** against actual pinned Neo4j and disposable PostGIS: shared predicates, B/C full result sets, guarded A strict result sets, fixture canaries and unchanged baseline positive control. Expectations are provisional development gold; the R21 label correction is recorded in `backend/evals/cases/CHANGELOG.md`. |
 | Publication integration | Four fictional character recipes passed through candidate measurement, exact-version review, calibration gates and immutable publication. Idempotent graph loading is checked separately by the database contract integration. Checks include rejected hard failures/stale approvals and official trail length counted over unique ground. Temporary databases/roles are removed by the check. |
-| Guard and isolation | S0 adversarial and positive-control checks pass with the pinned 5.26.29 grammar. S5 passes all 11 checks on the disposable fictional canary snapshot, including write denial, transaction timeout, no plugins/CSV/egress and read-only root. Neo4j Community system reads require the deterministic guard; enterprise role isolation is not claimed. This fixture S5 result does **not** qualify the final release gate. |
+| Guard and isolation | S0 passes **24 positive controls, 726 adversarial queries and 990 compiler checks**, with zero failures and the pinned 5.26.29 grammar. S5 passes all 11 checks on the disposable fictional canary snapshot, including write denial, transaction timeout, no plugins/CSV/egress and read-only root. Neo4j Community system reads require the deterministic guard; enterprise role isolation is not claimed. This fixture S5 result does **not** qualify the final release gate. |
 | Full stores/cards integration | **22/22 measured cases passed for each of A/B/C**, with identical selected cards after fixed warm-ups. Three of 132 warm-up requests returned unavailable (cold A: R06, R17, R18); those outcomes are retained separately. A previous concurrent run also failed at R03, as described below. This uses a scripted query author, not a paid LLM or an English-accuracy benchmark. |
 
 Local logs and immutable fixture exports are under ignored
 `data/parco_dei_colli/generated/`. Re-run commands are in the operating guide.
-No paid model or embedding calls were made in this implementation run.
+No paid model or embedding calls were made in this implementation run. The
+retained canary evaluation database/role and its owned serving containers were
+removed after verification; logs and logical exports remain. The local admin,
+reviewed territorial database, fixture graph and parser remain available.
 
 ## Current territorial state and next actions
 
