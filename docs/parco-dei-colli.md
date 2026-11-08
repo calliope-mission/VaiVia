@@ -19,22 +19,25 @@ Run from the repository root:
 ```
 
 Open **http://127.0.0.1:59336**. The console shows all 48 start/character coverage
-cells, the network feasibility report, and four pending relocation panels.
-The original network approval and eight start approvals are preserved.
+cells, the network feasibility report, and any pending relocation panels.
+The console shows how many start reviews are saved, plus each saved access,
+reviewer, date and note. Once an access is approved its relocation panel disappears;
+the saved decision remains visible in **View saved accesses, reviewers and notes**.
+Original network/start approvals are preserved.
 
-| Pending start ID | Requested relocation | What to check |
+| Relocated start ID | Requested relocation | What to check |
 |---|---|---|
 | monterosso | End of Via Bassani | Choose the intended branch/end and concrete trail access. |
 | sorisole | Chiesa prepositurale | Confirm the proposed street/forecourt access; the church reference is about 45 m away. |
 | torre_boldone | Chiesa minore di San Lorenzo, Redona | Confirm the concrete access near the church; physical municipality is Bergamo. |
 | alzano_lombardo | Chiesa di San Rocco, Ranica | Confirm the concrete access; physical municipality is Ranica. |
 
-For each panel, inspect the markers and source reference, select an access,
+For each pending panel, inspect the markers and source reference, select an access,
 enter your reviewer name and an access note, then choose **Approve selected
 start access**. An orange marker is the proposed network start; the other marker
 is the landmark reference. Approval stores the selected coordinates and exact
 network/proposal hash. It does not change network geometry or publish a route.
-The eight earlier approvals need no repeat review. Suggestions for extra starts
+Approved accesses need no repeat review. Suggestions for extra starts
 remain suggestions.
 
 The reviewed network is kept exactly as approved, including its detached northern
@@ -43,8 +46,19 @@ by `./infra/parco.ps1 serve-review` at
 http://127.0.0.1:58667/network.html. It is an archived review snapshot; its original
 start markers are not replacements for the current relocation panels.
 
-Inspect [characters.yaml](../data/parco_dei_colli/characters.yaml) before freezing
-feasibility. The current defaults implement reviewed revision 3:
+Use **Character presets** to edit the estimated time bands, numeric hard limits,
+preferences, routing costs, search targets and time-model settings. Numbers show
+their units: distance is edited in km and surface/gradient shares in percent.
+Expand **Search settings** or **Time models** for their controls.
+
+Choose **Preview preset changes**, inspect the before/after values, enter your
+reviewer name and a change note, then **Save these preset changes**. A preview
+alone does not save. The saved version/reviewer remain visible after reloading.
+Saving changes invalidates the previous feasibility report; affected existing
+route assessments are withdrawn and queued for reassessment. No route is approved,
+generated or published by this action. Required access/evidence checks remain fixed.
+The underlying file is [characters.yaml](../data/parco_dei_colli/characters.yaml).
+The initial defaults implement reviewed revision 3:
 
 | Character | Estimated moving time | Principal hard limits |
 |---|---|---|
@@ -65,6 +79,20 @@ Once all starts are reviewed and the parameters are right, approve the exact
 feasibility report in the console. Editing a start or character invalidates this
 report hash. Feasibility describes search inputs and gaps; it does not prove a
 route exists. It can also be exported with `./infra/parco.ps1 feasibility`.
+
+Feasibility statuses are derived from saved settings and data. **Search possible**
+means the generator can try; it is not a matching-route count. Bicycle access/park
+rules are shown as evidence needed before route approval, rather than an automatic
+search blocker. A real missing search prerequisite remains **Blocked**.
+
+Enter your reviewer name before choosing **Approve this exact feasibility report**.
+Success or errors appear beside the button. A saved approval shows the reviewer/date
+after reload, and the button becomes **Feasibility approval saved**. If the report
+became stale, refresh and inspect it again. Changing settings requires a new review.
+
+**Coverage** counts approved routes, separately from start reviews: `0 approved /
+3 target` is expected before generation. Empty cells say **No routes generated yet**.
+After feasibility approval, run the build command below and then review candidates.
 
 ## Build and review candidates
 

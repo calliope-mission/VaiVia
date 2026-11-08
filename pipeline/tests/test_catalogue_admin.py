@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 
 import pytest
+import yaml
 
 pytest.importorskip("fastapi")
 pytest.importorskip("httpx")
@@ -18,9 +19,21 @@ def no_connection():
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     monkeypatch.setattr(admin, "latest", lambda _: [])
-    app = admin.create_app(no_connection, token="fixture-only-nonce")
+    starts = admin.read_yaml(admin.DATA / "start_points.yaml")
+    pending = {"monterosso", "sorisole", "torre_boldone", "alzano_lombardo"}
+    for start in starts["start_points"]:
+        start["review_status"] = (
+            "needs_change" if start["id"] in pending else "approved"
+        )
+    (tmp_path / "start_points.yaml").write_text(
+        yaml.safe_dump(starts), encoding="utf-8"
+    )
+    (tmp_path / "characters.yaml").write_bytes(
+        (admin.DATA / "characters.yaml").read_bytes()
+    )
+    app = admin.create_app(no_connection, token="fixture-only-nonce", data_dir=tmp_path)
     with TestClient(app, base_url="http://127.0.0.1") as client:
         yield client
 

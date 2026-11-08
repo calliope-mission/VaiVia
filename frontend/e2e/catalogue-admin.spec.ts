@@ -47,3 +47,91 @@ test('failed character cannot be approved; return rule selects its map and profi
   await expect(card.locator('.maplibregl-ctrl-attrib')).toContainText('OpenStreetMap');
   expect(errors).toEqual([]);
 });
+
+
+async function setupFixture(page:import('@playwright/test').Page,request:import('@playwright/test').APIRequestContext) {
+  const target=process.env.CATALOGUE_ADMIN_URL??'http://127.0.0.1:59336';
+  expect(['localhost','127.0.0.1']).toContain(new URL(target).hostname);
+  const presets=await(await request.get(target+'/api/presets')).json();
+  const report=await(await request.get(target+'/api/feasibility')).json();
+  const coverage=await(await request.get(target+'/api/coverage')).json();
+  coverage.starts.forEach((s:{review_status:string})=>{s.review_status='approved'});
+  report.review_status='needs_review';delete report.approval;
+  const state={presets,report,coverage,rejectNext:false,nextPresets:null as typeof presets|null,writes:[] as {path:string;body:any}[]};
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()==='GET') {
+      const values:Record<string,unknown>={'/api/presets':state.presets,'/api/feasibility':state.report,'/api/coverage':state.coverage,'/api/start-proposals':{starts:[]},'/api/candidates':{candidates:[]}};
+      if(path in values)return route.fulfill({json:values[path]});
+      return route.fallback();
+    }
+    const body=route.request().postDataJSON();state.writes.push({path,body});
+    if(path==='/api/feasibility-decisions') {
+      if(state.rejectNext){state.rejectNext=false;return route.fulfill({status:409,json:{detail:'stale feasibility report: refresh and inspect the current report'}})}
+      state.report.review_status='approved';state.report.approval={...body};
+      return route.fulfill({json:{...body,reviewed:true,generated:false}});
+    }
+    if(path==='/api/presets/preview') {
+      const registry=structuredClone(state.presets.registry);
+      const changes=body.changes.map((c:any)=>{let value=registry;for(const key of c.path.slice(0,-1))value=value[key];const before=value[c.path.at(-1)];value[c.path.at(-1)]=c.value;return {...c,before,after:c.value}});
+      const fields=state.presets.fields.map((f:any)=>{let value=registry;for(const key of f.path)value=value[key];return {...f,value}});
+      state.nextPresets={...state.presets,registry,fields,content_hash:'a'.repeat(64)};
+      return route.fulfill({json:{content_hash:state.nextPresets.content_hash,changes,affected_characters:['family_1h'],feasibility_review_required:true}});
+    }
+    if(path==='/api/presets'&&state.nextPresets) {
+      expect(body.preview_hash).toBe(state.nextPresets.content_hash);
+      state.presets=state.nextPresets;state.report.review_status='needs_review';delete state.report.approval;
+      state.report.registry_hash=state.presets.content_hash;
+      state.report.cells.forEach((c:any)=>{c.duration_minutes=state.presets.registry.characters[c.character_id].duration_minutes});
+      return route.fulfill({json:{saved:true,generated:false,published:false}});
+    }
+    throw new Error('Unexpected browser write: '+path);
+  });
+  await page.goto(target);await expect(page.locator('#feasibility-approve')).toBeVisible();return state;
+}
+
+test.describe('Setup review workflow',()=>{
+  test.skip(process.env.CATALOGUE_ADMIN_BROWSER!=='1','explicit loopback fixture test required');
+  test('saved starts are separate from route coverage; feasibility approval persists on reload',async({page,request})=>{
+    const state=await setupFixture(page,request);
+    await expect(page.locator('#start-review-status')).toContainText('12/12 start reviews saved');
+    await expect(page.locator('#coverage')).toContainText('No routes generated yet');
+    await page.locator('#feasibility-approve').click();
+    await expect(page.locator('#feasibility-notice')).toContainText('Enter your reviewer name');expect(state.writes).toHaveLength(0);
+    await page.locator('#reviewer').fill('Browser fixture reviewer');await page.locator('#feasibility-approve').click();
+    await expect(page.locator('#feasibility-notice')).toContainText('Feasibility approval saved');await page.reload();
+    await expect(page.locator('#feasibility-notice')).toContainText('Approval saved by Browser fixture reviewer');
+    await expect(page.locator('#feasibility-approve')).toBeDisabled();
+  });
+  test('a stale report error appears beside the button and can be refreshed',async({page,request})=>{
+    const state=await setupFixture(page,request);state.rejectNext=true;
+    await page.locator('#reviewer').fill('Browser fixture reviewer');await page.locator('#feasibility-approve').click();
+    await expect(page.locator('#feasibility-notice')).toContainText('stale feasibility report');
+    await page.locator('#feasibility-load').click();await expect(page.locator('#feasibility-notice')).toContainText('not been approved');
+    await page.locator('#feasibility-approve').click();await expect(page.locator('#feasibility-notice')).toContainText('Feasibility approval saved');
+  });
+  test('presets require preview and explicit save; unsaved edits block feasibility approval',async({page,request})=>{
+    const state=await setupFixture(page,request);
+    const group=page.locator('#presets > details').filter({hasText:'family_1h'}).first();
+    const maximum=group.getByLabel('Maximum estimated time (min)',{exact:true});const next=state.presets.registry.characters.family_1h.duration_minutes[1]+5;
+    await maximum.fill(String(next));await expect(page.locator('#preset-save')).toBeDisabled();await expect(page.locator('#feasibility-approve')).toBeDisabled();
+    await page.locator('#preset-preview-button').click();await expect(page.locator('#preset-preview')).toContainText(next+' min');
+    await page.locator('#reviewer').fill('Browser fixture reviewer');await page.locator('#preset-note').fill('Fixture only; all writes intercepted.');
+    await page.locator('#preset-save').click();await expect(page.locator('#preset-notice')).toContainText('Preset changes saved');
+    await expect(page.locator('#feasibility-approve')).toBeEnabled();expect(state.writes.filter(w=>w.path==='/api/presets')).toHaveLength(1);
+    await expect(group.getByLabel('Maximum estimated time (min)',{exact:true})).toHaveValue(String(next));
+  });
+  test('distance and gradient controls submit metres and fractional shares',async({page,request})=>{
+    const state=await setupFixture(page,request);
+    const group=page.locator('#presets > details').filter({hasText:'family_1h'}).first();
+    await group.getByLabel('Maximum distance (km)',{exact:true}).fill('2.5');
+    await group.getByLabel('Maximum gradient over 50 m (%)',{exact:true}).fill('12');
+    await page.locator('#preset-preview-button').click();
+    await expect(page.locator('#preset-preview')).toContainText('2.5 km');
+    const changes=state.writes.find(w=>w.path==='/api/presets/preview')!.body.changes;
+    expect(changes.some((c:any)=>c.value===2500)).toBe(true);
+    expect(changes.some((c:any)=>c.value===.12)).toBe(true);
+    expect(state.writes.some(w=>w.path==='/api/presets')).toBe(false);
+  });
+
+});

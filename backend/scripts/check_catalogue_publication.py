@@ -328,6 +328,11 @@ def exercise(conn, registry, run):
         },
         "feasibility",
     )
+    for _ in range(3):
+        saved_feasibility = report(conn, registry, starts)
+        assert saved_feasibility["content_hash"] == feasibility["content_hash"]
+        assert saved_feasibility["review_status"] == "approved"
+        assert saved_feasibility["approval"]["reviewer"] == REVIEWER
     outings = []
     for row in latest(conn):
         char = row["character_id"]
@@ -471,7 +476,10 @@ def exercise(conn, registry, run):
         ).fetchone()[0]
         == 3
     )
+    exercise_admin(conn, registry, starts)
     return {
+        "preset_save_and_reassessment": True,
+        "feasibility_approval_persists": True,
         "fictional_candidates": 4,
         "release_records": 4,
         "measured_legs": 5,
@@ -480,6 +488,103 @@ def exercise(conn, registry, run):
         "stale_review_rejected": True,
         "hard_failure_blocked": True,
     }
+
+
+def exercise_admin(conn, registry, starts):
+    """Exercise the HTTP write path on the same owned fictional database."""
+    from contextlib import contextmanager
+    from tempfile import TemporaryDirectory
+    from unittest.mock import patch
+
+    import yaml
+    from catalogue.admin import create_app
+    from fastapi.testclient import TestClient
+
+    @contextmanager
+    def administrative_connection():
+        with conn.transaction():
+            yield conn
+
+    with TemporaryDirectory(prefix="vaivia-admin-fixture-") as folder:
+        data = Path(folder)
+        (data / "characters.yaml").write_text(
+            yaml.safe_dump(registry, sort_keys=False), encoding="utf-8"
+        )
+        (data / "start_points.yaml").write_text(
+            yaml.safe_dump(starts, sort_keys=False), encoding="utf-8"
+        )
+        unchanged = {
+            r[0]
+            for r in conn.execute(
+                "SELECT route_id FROM catalogue.route_version WHERE status='approved'"
+            ).fetchall()
+        }
+        with (
+            patch("catalogue.maintenance.DATA", data),
+            TestClient(
+                create_app(
+                    administrative_connection,
+                    token="fictional-admin-token",
+                    data_dir=data,
+                ),
+                base_url="http://127.0.0.1",
+            ) as client,
+        ):
+            headers = {"X-Catalogue-Admin-Token": "fictional-admin-token"}
+            current = client.get("/api/presets").json()
+            changes = [
+                {
+                    "path": ["characters", "family_1h", "duration_minutes", 1],
+                    "value": registry["characters"]["family_1h"]["duration_minutes"][1]
+                    + 5,
+                }
+            ]
+            payload = {"content_hash": current["content_hash"], "changes": changes}
+            inspected = client.post(
+                "/api/presets/preview", headers=headers, json=payload
+            )
+            assert inspected.status_code == 200, inspected.text
+            result = client.post(
+                "/api/presets",
+                headers=headers,
+                json={
+                    **payload,
+                    "preview_hash": inspected.json()["content_hash"],
+                    "reviewer": REVIEWER,
+                    "reviewed_at": WHEN,
+                    "note": "Fictional HTTP integration only",
+                },
+            )
+            assert result.status_code == 200, result.text
+            assert result.json()["saved"] and not result.json()["published"]
+            fresh = client.get("/api/feasibility").json()
+            assert fresh["review_status"] == "needs_review"
+            approved_report = client.post(
+                "/api/feasibility-decisions",
+                headers=headers,
+                json={
+                    "content_hash": fresh["content_hash"],
+                    "decision": "approved",
+                    "reviewer": REVIEWER,
+                    "reviewed_at": WHEN,
+                },
+            )
+            assert approved_report.status_code == 200, approved_report.text
+            assert approved_report.json()["reviewer"] == REVIEWER
+            reloaded = client.get("/api/feasibility").json()
+            assert reloaded["content_hash"] == fresh["content_hash"]
+            assert reloaded["review_status"] == "approved"
+            jobs = client.get("/api/reassessment-jobs").json()["jobs"]
+            assert jobs and all(
+                j.get("status") != "needs_change" for j in jobs.values()
+            ), jobs
+        approved = {
+            r[0]
+            for r in conn.execute(
+                "SELECT route_id FROM catalogue.route_version WHERE status='approved'"
+            ).fetchall()
+        }
+        assert approved == unchanged, "An unrelated character approval changed"
 
 
 def main():

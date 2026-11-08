@@ -10,9 +10,11 @@ import json
 import mimetypes
 import secrets
 from datetime import UTC, datetime
+from pathlib import Path
+from threading import RLock
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg import DatabaseError
 from psycopg.types.json import Jsonb
@@ -29,15 +31,51 @@ from catalogue.config import (
 from catalogue.store import latest
 
 
-def create_app(connection_factory=connect, *, token: str | None = None) -> FastAPI:
+def create_app(
+    connection_factory=connect,
+    *,
+    token: str | None = None,
+    data_dir: Path | None = None,
+) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None)
+    data_dir = data_dir or DATA
+    preset_lock = RLock()
     nonce = token or secrets.token_urlsafe(32)
     mimetypes.add_type("text/javascript", ".mjs")
     app.state.reassessment_jobs = {}
-    registry_path = DATA / "characters.yaml"
+    registry_path = data_dir / "characters.yaml"
 
     def registry():
         return load_registry(registry_path)
+
+    def enqueue_reassessments(tasks, affected):
+        for route_id, version in affected:
+            app.state.reassessment_jobs[f"{route_id}@{version}"] = {"status": "queued"}
+
+        def run_reassessments():
+            from catalogue.maintenance import reassess
+
+            for route_id, version in affected:
+                key = f"{route_id}@{version}"
+                try:
+                    with connection_factory() as conn:
+                        app.state.reassessment_jobs[key] = reassess(
+                            conn, route_id, version, registry()
+                        )
+                except (
+                    ValueError,
+                    KeyError,
+                    TypeError,
+                    RuntimeError,
+                    DatabaseError,
+                    OSError,
+                ) as exc:
+                    app.state.reassessment_jobs[key] = {
+                        "status": "needs_change",
+                        "reason": str(exc),
+                    }
+
+        tasks.add_task(run_reassessments)
 
     @app.middleware("http")
     async def local_boundary(request: Request, call_next):
@@ -54,11 +92,149 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
 
     @app.get("/", response_class=HTMLResponse)
     def index():
-        return HTML.replace("__TOKEN__", json.dumps(nonce))
+        return HTMLResponse(
+            HTML.replace("__TOKEN__", json.dumps(nonce)),
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/admin-setup.js")
+    def setup_script():
+        return Response(
+            Path(__file__).with_name("admin_setup.js").read_text(encoding="utf-8"),
+            media_type="text/javascript",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @app.get("/api/presets")
+    def presets():
+        from vaivia_routes.catalogue import content_hash
+
+        from catalogue.presets import fields
+
+        current = registry()
+        digest = content_hash(current)
+        last_saved = None
+        history = data_dir / "generated" / "preset-reviews"
+        for path in sorted(history.glob("*-" + digest[:12] + ".json"), reverse=True):
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if record.get("content_hash") == digest:
+                last_saved = {
+                    key: record[key] for key in ("reviewer", "reviewed_at", "note")
+                }
+                break
+        return {
+            "registry": current,
+            "content_hash": digest,
+            "fields": fields(current),
+            "last_saved": last_saved,
+        }
+
+    @app.post("/api/presets/preview")
+    async def preset_preview(request: Request):
+        from catalogue.presets import preview
+
+        try:
+            payload = await request.json()
+            return preview(registry(), payload["content_hash"], payload["changes"])
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(409 if "stale" in str(exc) else 422, str(exc)) from exc
+
+    @app.post("/api/presets")
+    async def save_presets(request: Request, tasks: BackgroundTasks):
+        from vaivia_routes.catalogue import content_hash
+
+        from catalogue.presets import preview, write_atomic
+
+        try:
+            payload = await request.json()
+            reviewer, note = (
+                payload.get("reviewer", "").strip(),
+                payload.get("note", "").strip(),
+            )
+            if not reviewer or not note:
+                raise ValueError("Reviewer and a preset-change note are required")
+            when = review_timestamp(payload["reviewed_at"])
+            with preset_lock:
+                before = registry()
+                checked = preview(before, payload["content_hash"], payload["changes"])
+                if payload.get("preview_hash") != checked["content_hash"]:
+                    raise ValueError(
+                        "stale preset preview: inspect these changes again before saving"
+                    )
+                written = False
+                try:
+                    with connection_factory() as conn:
+                        conn.execute(
+                            "SELECT territory_id FROM catalogue.territory WHERE territory_id='parco_dei_colli' FOR UPDATE"
+                        )
+                        affected = conn.execute(
+                            "SELECT DISTINCT a.route_id,a.version FROM catalogue.route_assessment a "
+                            "JOIN catalogue.validated_route v USING(route_id) "
+                            "WHERE a.is_current AND a.character_id=ANY(%s) AND v.territory_id='parco_dei_colli'",
+                            (checked["affected_characters"],),
+                        ).fetchall()
+                        conn.execute(
+                            "UPDATE catalogue.territory SET registry=%s WHERE territory_id='parco_dei_colli'",
+                            (Jsonb(checked["registry"]),),
+                        )
+                        affected_ids = sorted({row[0] for row in affected})
+                        conn.execute(
+                            "UPDATE catalogue.route_assessment SET is_current=false,review_status='withdrawn' WHERE is_current AND character_id=ANY(%s) AND route_id=ANY(%s)",
+                            (checked["affected_characters"], affected_ids),
+                        )
+                        conn.execute(
+                            "UPDATE catalogue.route_version v SET status='withdrawn' WHERE v.route_id=ANY(%s) AND status='approved' AND NOT EXISTS(SELECT 1 FROM catalogue.route_assessment a WHERE a.route_id=v.route_id AND a.version=v.version AND a.is_current AND a.review_status='approved')",
+                            (affected_ids,),
+                        )
+                        history = data_dir / "generated" / "preset-reviews"
+                        history.mkdir(parents=True, exist_ok=True)
+                        (
+                            history
+                            / (
+                                when.strftime("%Y%m%dT%H%M%S%f")
+                                + "-"
+                                + checked["content_hash"][:12]
+                                + ".json"
+                            )
+                        ).write_text(
+                            json.dumps(
+                                {
+                                    "reviewer": reviewer,
+                                    "reviewed_at": when.isoformat(),
+                                    "note": note,
+                                    "previous_hash": content_hash(before),
+                                    "changes": checked["changes"],
+                                    "registry": checked["registry"],
+                                    "content_hash": checked["content_hash"],
+                                },
+                                indent=2,
+                            ),
+                            encoding="utf-8",
+                        )
+                        write_atomic(registry_path, checked["registry"])
+                        written = True
+                except Exception:
+                    if written:
+                        write_atomic(registry_path, before)
+                    raise
+            enqueue_reassessments(tasks, affected)
+            return {
+                "saved": True,
+                "content_hash": checked["content_hash"],
+                "affected_routes": len(affected),
+                "feasibility_review_required": True,
+                "generated": False,
+                "published": False,
+            }
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(409 if "stale" in str(exc) else 422, str(exc)) from exc
 
     @app.get("/api/coverage")
     def coverage():
-        starts = read_yaml(DATA / "start_points.yaml")
+        starts = read_yaml(data_dir / "start_points.yaml")
         reg = registry()
         with connection_factory() as conn:
             rows = latest(conn)
@@ -103,7 +279,7 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
         from catalogue.feasibility import report
 
         with connection_factory() as conn:
-            return report(conn, registry(), read_yaml(DATA / "start_points.yaml"))
+            return report(conn, registry(), read_yaml(data_dir / "start_points.yaml"))
 
     @app.post("/api/feasibility-decisions")
     async def feasibility_decision(request: Request):
@@ -112,9 +288,22 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
         payload = await request.json()
         try:
             with connection_factory() as conn:
-                body = report(conn, registry(), read_yaml(DATA / "start_points.yaml"))
+                body = report(
+                    conn, registry(), read_yaml(data_dir / "start_points.yaml")
+                )
                 approve(conn, body, payload, "feasibility")
-            return {"reviewed": True, "generated": False}
+                saved = conn.execute(
+                    "SELECT reviewer,reviewed_at FROM catalogue.design_review "
+                    "WHERE territory_id='parco_dei_colli' AND kind='feasibility' AND content_hash=%s",
+                    (body["content_hash"],),
+                ).fetchone()
+            return {
+                "reviewed": True,
+                "content_hash": body["content_hash"],
+                "reviewer": saved[0],
+                "reviewed_at": saved[1].isoformat(),
+                "generated": False,
+            }
         except (ValueError, KeyError, TypeError) as exc:
             raise HTTPException(409 if "stale" in str(exc) else 422, str(exc)) from exc
 
@@ -124,10 +313,11 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
 
     @app.get("/api/start-proposals")
     def start_proposals():
-        path = DATA / "start-relocations.proposed.yaml"
+        path = data_dir / "start-relocations.proposed.yaml"
         result = read_yaml(path) if path.is_file() else {"starts": []}
         current = {
-            s["id"]: s for s in read_yaml(DATA / "start_points.yaml")["start_points"]
+            s["id"]: s
+            for s in read_yaml(data_dir / "start_points.yaml")["start_points"]
         }
         return {
             **result,
@@ -146,7 +336,7 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
 
         payload = await request.json()
         try:
-            proposed = read_yaml(DATA / "start-relocations.proposed.yaml")
+            proposed = read_yaml(data_dir / "start-relocations.proposed.yaml")
             with connection_factory() as conn:
                 current = conn.execute(
                     "SELECT network_hash,network_review,starts FROM catalogue.territory WHERE territory_id='parco_dei_colli' FOR UPDATE"
@@ -180,7 +370,7 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
                     "UPDATE catalogue.territory SET starts=%s WHERE territory_id='parco_dei_colli'",
                     (Jsonb(starts),),
                 )
-            path = DATA / "start_points.yaml"
+            path = data_dir / "start_points.yaml"
             temporary = path.with_suffix(".pending.yaml")
             temporary.write_text(
                 yaml.safe_dump(starts, sort_keys=False, allow_unicode=True),
@@ -304,35 +494,7 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
                         (segment,),
                     )
 
-            for route_id, version in affected:
-                app.state.reassessment_jobs[f"{route_id}@{version}"] = {
-                    "status": "queued"
-                }
-
-            def run_reassessments():
-                from catalogue.maintenance import reassess
-
-                for route_id, version in affected:
-                    key = f"{route_id}@{version}"
-                    try:
-                        with connection_factory() as conn:
-                            app.state.reassessment_jobs[key] = reassess(
-                                conn, route_id, version, registry()
-                            )
-                    except (
-                        ValueError,
-                        KeyError,
-                        TypeError,
-                        RuntimeError,
-                        DatabaseError,
-                        OSError,
-                    ) as exc:
-                        app.state.reassessment_jobs[key] = {
-                            "status": "needs_change",
-                            "reason": str(exc),
-                        }
-
-            tasks.add_task(run_reassessments)
+            enqueue_reassessments(tasks, affected)
             return {
                 "evidence_saved": True,
                 "reassessment_queued": True,
@@ -375,7 +537,7 @@ def create_app(connection_factory=connect, *, token: str | None = None) -> FastA
         except (ValueError, KeyError, TypeError) as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    assets = DATA / "generated/review"
+    assets = data_dir / "generated/review"
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="review-assets")
     return app
@@ -397,17 +559,18 @@ def main() -> None:
 
 HTML = r"""<!doctype html><html lang="en"><meta charset="utf-8"><title>VaiVia catalogue admin</title>
 <link rel="stylesheet" href="/assets/maplibre-gl.css"><style>
-body{font:15px system-ui;max-width:1180px;margin:auto;padding:24px;background:#f5f4ed;color:#252922}button,input,select,textarea{font:inherit;margin:4px;padding:6px}table{border-collapse:collapse;width:100%;background:white}td,th{padding:8px;border:1px solid #ddd;text-align:left}article{background:white;padding:18px;margin:18px 0;border-radius:10px}.map{height:360px}.fail{color:#9b331d}.unknown{color:#805b00}.pass{color:#315c3b}textarea{width:90%;min-height:50px}.profile{width:100%;height:120px}
+body{font:15px system-ui;max-width:1180px;margin:auto;padding:24px;background:#f5f4ed;color:#252922}button,input,select,textarea{font:inherit;margin:4px;padding:6px}table{border-collapse:collapse;width:100%;background:white}td,th{padding:8px;border:1px solid #ddd;text-align:left}article{background:white;padding:18px;margin:18px 0;border-radius:10px}.map{height:360px}.fail{color:#9b331d}.unknown{color:#805b00}.pass{color:#315c3b}textarea{width:90%;min-height:50px}.profile{width:100%;height:120px}.preset-field{display:inline-flex;flex-direction:column;max-width:280px;margin:8px}.preset-field input{width:210px}#notice:not(:empty){position:sticky;top:0;background:#fff5cc;padding:12px;z-index:10}[aria-invalid="true"]{border:2px solid #9b331d}details{margin:12px 0}pre{white-space:pre-wrap;overflow-wrap:anywhere}
 </style><h1>Catalogue review</h1><p>Local administration. Times are estimated moving times. Approval never publishes directly.</p>
 <label>Reviewer <input id="reviewer"></label><label>Start <select id="start"><option value="">All starts</option></select></label>
 <label>Character <select id="character"><option value="">All characters</option></select></label>
 <label>Queue <select id="queue"><option value="">All queues</option><option value="needs_review">Awaiting review</option><option value="evidence_needed">Evidence needed</option><option value="incompatible">Hard failures</option><option value="needs_change">Needs change</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
-<button id="export">Export decisions</button><p id="notice" role="status"></p><h2>Pending start relocations</h2><div id="start-proposals"></div><h2>Character preset and feasibility</h2><button id="feasibility-load">Inspect feasibility and current rules</button><div id="feasibility"></div><h2>Coverage</h2><div id="coverage"></div><main id="routes"></main>
+<button id="export">Export decisions</button><p id="notice" role="status"></p><h2>Start point reviews</h2><div id="start-review-status"></div><div id="start-proposals"></div><h2>Character presets</h2><div id="presets"></div><h2>Feasibility review</h2><button id="feasibility-load">Refresh feasibility report</button><div id="feasibility"></div><h2>Coverage</h2><div id="coverage"></div><main id="routes"></main>
 <script type="module">
+import {createSetup} from '/admin-setup.js';
 import * as maplibregl from '/assets/maplibre-gl.mjs';maplibregl.setWorkerUrl('/assets/maplibre-gl-worker.mjs');
 const token=__TOKEN__, decisions=[], el=id=>document.getElementById(id);let activeRoute=null;const maps=new Set();el('reviewer').value=localStorage.getItem('vaivia-reviewer')||'';el('reviewer').onchange=()=>localStorage.setItem('vaivia-reviewer',el('reviewer').value);
 const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e};
-async function api(path,body){const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Catalogue-Admin-Token':token},body:JSON.stringify(body)}:{});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Request failed');return data}
+async function api(path,body){const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Catalogue-Admin-Token':token},body:JSON.stringify(body)}:{cache:'no-store'});const raw=await response.text();let data;try{data=JSON.parse(raw)}catch{throw new Error(response.status===403?'Local review session expired. Reload this page.':raw||'Request failed')}if(!response.ok)throw new Error(data.detail||'Request failed');return data}
 function announce(message){el('notice').textContent=message}
 function highlight(map,profile,segments,intervals){if(!map)return;map.setFilter('selected',['in',['get','id'],['literal',segments||[]]]);profile.dataset.intervals=JSON.stringify(intervals||[]);for(const rect of profile.querySelectorAll('.selection'))rect.remove();for(const span of intervals||[]){const d=Number(profile.dataset.distance)||1,rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAttribute('x',800*span[0]/d);rect.setAttribute('width',800*(span[1]-span[0])/d);rect.setAttribute('height',120);rect.setAttribute('fill','#e49b35');rect.setAttribute('opacity','.3');rect.classList.add('selection');profile.append(rect)}}
 async function load(){try{const params=new URLSearchParams();for(const k of ['start','character','queue'])if(el(k).value)params.set(k,el(k).value);const {candidates}=await api('/api/candidates?'+params);for(const map of maps)map.remove();maps.clear();el('routes').replaceChildren();const pageSize=20;let position=0;const more=text('button','Load next 20 candidates');const page=()=>{for(const r of candidates.slice(position,position+pageSize))render(r);position+=pageSize;more.hidden=position>=candidates.length;el('routes').append(more)};more.onclick=page;page();if(!candidates.length)el('routes').append(text('p','No candidates in this queue. Starts, evidence and generation gates remain in force.'))}catch(e){announce(e.message)}}
@@ -430,10 +593,9 @@ legSelect.onchange=displayLeg;mapPanel.ontoggle=()=>{if(mapPanel.open){ensureMap
 }
 for(const id of ['start','character','queue'])el(id).onchange=load;
 
-el('feasibility-load').onclick=async()=>{try{const report=await api('/api/feasibility'),panel=el('feasibility');panel.replaceChildren();panel.append(text('p',`Report ${report.content_hash}. This checks data coverage; it does not establish that matching routes exist.`));const data=document.createElement('details');data.append(text('summary','Network km, connected targets and current character rules'),text('pre',JSON.stringify(report,null,2)));panel.append(data);const table=document.createElement('table');for(const cell of report.cells){const row=document.createElement('tr');[cell.start_id,cell.character_id,cell.duration_minutes.join('–')+' estimated min',cell.status,cell.blockers.join('; ')].forEach(v=>row.append(text('td',v)));table.append(row)}panel.append(table);const approve=text('button','Approve this exact feasibility report');approve.disabled=report.cells.some(c=>c.blockers.includes('Start access awaits review'));approve.onclick=async()=>{try{await api('/api/feasibility-decisions',{content_hash:report.content_hash,decision:'approved',reviewer:el('reviewer').value,reviewed_at:new Date().toISOString()});announce('Feasibility reviewed. No routes generated or published.')}catch(e){announce(e.message)}};panel.append(approve)}catch(e){announce(e.message)}};
 el('export').onclick=()=>{const blob=new Blob([JSON.stringify({reviewer:el('reviewer').value,reviewed_at:new Date().toISOString(),decisions},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='character-decisions.json';a.click();URL.revokeObjectURL(a.href)};
 const relocation=await api('/api/start-proposals');for(const item of relocation.starts||[]){const panel=document.createElement('article');panel.append(text('h3',item.start_id),text('p',item.request.note));const node=text('div','');node.className='map';panel.append(node);const options=document.createElement('select');for(const o of item.options){const option=text('option',`${o.access_name} · vertex ${o.network_vertex} · ${o.landmark_distance_m.toFixed(1)} m from landmark reference`);option.value=o.proposal_id;options.append(option)}panel.append(options);const description=text('p','');const note=document.createElement('textarea');note.placeholder='Confirm this concrete access and add your review note';const approve=text('button','Approve selected start access');const map=new maplibregl.Map({container:node,style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors · ODbL'}},layers:[{id:'osm',type:'raster',source:'osm'}]},attributionControl:{compact:false}});const markers=[];for(const o of item.options){const marker=new maplibregl.Marker({color:'#b77725'}).setLngLat(o.coordinates).setPopup(new maplibregl.Popup().setText(o.access_name+' · '+o.proposal_id)).addTo(map);marker.getElement().onclick=()=>{options.value=o.proposal_id;options.onchange()};markers.push(marker)}new maplibregl.Marker({color:'#556b84'}).setLngLat(item.request.point).setPopup(new maplibregl.Popup().setText('Landmark reference; not a reviewed route start')).addTo(map);options.onchange=()=>{const o=item.options.find(o=>o.proposal_id===options.value);description.textContent=JSON.stringify({coordinates:o.coordinates,municipality:o.municipality_name,nearest_stop:o.nearest_stop,source:o.source,review_status:o.review_status},null,2);map.jumpTo({center:o.coordinates,zoom:17})};if(item.options.length)options.onchange();else{approve.disabled=true;description.textContent='No mapped access candidate: additional source review required'}approve.onclick=async()=>{try{const o=item.options.find(o=>o.proposal_id===options.value);await api('/api/start-decisions',{proposal_id:o.proposal_id,content_hash:o.content_hash,network_hash:relocation.network_hash,reviewer:el('reviewer').value,reviewed_at:new Date().toISOString(),note:note.value});announce('Start access approved. Network unchanged.');location.reload()}catch(e){announce(e.message)}};panel.append(description,note,approve);el('start-proposals').append(panel);requestAnimationFrame(()=>map.resize())}
-const {cells,starts}=await api('/api/coverage');for(const s of starts){const o=text('option',s.name+' · '+s.review_status);o.value=s.id;el('start').append(o)}const chars=[...new Set(cells.map(c=>c.character_id))];for(const c of chars){const o=text('option',c);o.value=c;el('character').append(o)}const t=document.createElement('table');const h=document.createElement('tr');h.append(text('th','Start'));for(const c of chars)h.append(text('th',c));t.append(h);for(const s of starts){const tr=document.createElement('tr');tr.append(text('th',s.name));for(const char of chars){const c=cells.find(c=>c.start_id===s.id&&c.character_id===char),td=text('td',`${c.approved}/${c.target} approved · ${c.candidates} candidates · ${c.status}`);td.onclick=()=>{el('start').value=s.id;el('character').value=char;load()};tr.append(td)}t.append(tr)}el('coverage').append(t);await load();
+const setup=createSetup({api,el,text,announce,load});await setup.refresh();await load();
 </script></html>"""
 
 

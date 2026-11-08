@@ -346,3 +346,22 @@ The cached graph image is Neo4j Community 5.26.29. Human start replacement,
 segment evidence/proxy validation, measured-outing calibration and route-version
 approval remain genuine publication gates. No fixture approval can bypass them.
 Live runs require explicit live mode, a spending limit and valid credentials.
+
+
+## Local admin review fixes — 2026-11-08
+
+All twelve owner start decisions are now present in the isolated PostGIS store
+and local reviewed YAML, including the four replacement access notes. The real
+network is unchanged. These are start approvals, separate from route approvals.
+
+- [x] Reproduce the feasibility submission failure: parallel floating-point SUMs changed the report hash between reads.
+- [x] Use exact numeric network sums and deterministic character ordering; expose persisted report approval without changing its content hash.
+- [x] Separate candidate-search prerequisites from route-level bicycle evidence; hard legality and park-rule checks remain required for approval.
+- [x] Add validated preset editing, unit labels, change previews, exact-version saves, operator history and reassessment of affected routes.
+- [x] Show saved start decisions, inline submission errors and explicit empty route coverage.
+- [x] Verify 450 pipeline/shared tests (one optional skip), five non-writing browser cases and the real disposable PostGIS HTTP save/reassessment/approval path.
+
+The local console is restarted with the fix; existing tabs must reload for the
+new review token and controls. The owner's CLAUDE.md and reviewed start YAML are
+preserved. No territorial route or feasibility approval was invented by tests.
+The operating guide explains the preset/save/feasibility/build sequence.
