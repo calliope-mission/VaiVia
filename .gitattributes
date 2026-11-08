@@ -7,3 +7,8 @@ Dockerfile text eol=lf
 .dockerignore text eol=lf
 infra/Caddyfile text eol=lf
 .githooks/* text eol=lf
+
+# Reviewed source snapshots have byte-level checksums, including on Windows.
+docs/parco-dei-colli/*.md text eol=lf
+docs/parco-dei-colli/*.json text eol=lf
+docs/parco-dei-colli/reference_eval.py text eol=lf

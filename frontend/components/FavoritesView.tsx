@@ -6,6 +6,7 @@ import { fetchFavorites, type FavoritesList } from '@/lib/api';
 import { closeCard, openCard } from '@/lib/openCards';
 import type { Loop } from '@/lib/types';
 import { useRouteDetails } from '@/lib/useRouteDetails';
+import { routeCacheKey } from '@/lib/mapTurn';
 import { useRouteLines } from '@/lib/useRouteLines';
 
 import { LoopCard } from './LoopCard';
@@ -77,7 +78,7 @@ export function FavoritesView({
   function open(loop: Loop) {
     setOpenIds((current) => openCard(current, loop.id));
     void lines.ensure(loop);
-    void routeDetails.load(loop.id);
+    void routeDetails.load(loop.id, loop.version, loop.geometry_character);
   }
 
   // Unsaving from this view keeps the card until the list is reopened — an
@@ -107,8 +108,8 @@ export function FavoritesView({
             expanded={openIds.includes(loop.id)}
             onOpen={open}
             onClose={() => setOpenIds((current) => closeCard(current, loop.id))}
-            line={lines.lines[loop.id]}
-            detail={routeDetails.details[loop.id]}
+            line={lines.lines[routeCacheKey(loop)]}
+            detail={routeDetails.details[routeCacheKey(loop)]}
             favorited={favorites.has(loop.id)}
             onToggleFavorite={onToggleFavorite}
           />

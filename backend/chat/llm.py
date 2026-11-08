@@ -58,6 +58,34 @@ class OpenAIClient:
         self._answer_model = settings.answer_model
         # Built once: ~18 ms of event-loop time per turn otherwise.
         self._plan_schema = to_strict_schema(PlanEnvelope)
+        self._plan_prompt = PLAN_SYSTEM_PROMPT
+        if settings.route_mode == "catalogue":
+            from pathlib import Path
+
+            from vaivia_routes.catalogue import load_registry
+
+            from chat.prompts import CATALOGUE_PLAN_SYSTEM_PROMPT
+
+            path = settings.catalogue_registry_path or str(
+                Path(__file__).resolve().parents[2]
+                / "data/parco_dei_colli/characters.yaml"
+            )
+            registry = load_registry(path)
+            self._plan_prompt = (
+                CATALOGUE_PLAN_SYSTEM_PROMPT
+                + "\nCHARACTERS:\n"
+                + json.dumps(
+                    {
+                        key: {
+                            "description": c["description"],
+                            "duration_minutes": c["duration_minutes"],
+                            "duration_basis": c["duration_basis"],
+                            "activity": c["activity"],
+                        }
+                        for key, c in registry["characters"].items()
+                    }
+                )
+            )
 
     async def extract_plan(
         self,
@@ -69,7 +97,7 @@ class OpenAIClient:
         # WHAT is in force so it can emit only the delta; it still cannot name
         # a template or an id, because the envelope schema has nowhere to put one.
         messages: list[dict[str, str]] = [
-            {"role": "system", "content": PLAN_SYSTEM_PROMPT},
+            {"role": "system", "content": self._plan_prompt},
             *history,
         ]
         if standing:

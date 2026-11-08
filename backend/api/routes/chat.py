@@ -10,7 +10,7 @@ import logging
 from collections.abc import AsyncIterator
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, model_validator
 
@@ -30,8 +30,8 @@ class NearPoint(BaseModel):
     never sees a coordinate (docs/route-design.md); a test pins that the
     extraction call carries none."""
 
-    lat: float
-    lon: float
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
 
     @model_validator(mode="after")
     def _inside_coverage(self) -> "NearPoint":
@@ -87,6 +87,20 @@ async def _stream(events: AsyncIterator[ChatEvent]) -> AsyncIterator[str]:
                 },
             )
         )
+    except HTTPException as exc:
+        yield _sse(
+            ChatEvent(
+                "error",
+                {
+                    "error": (
+                        "catalogue_unavailable"
+                        if exc.status_code == 503
+                        else "request_failed"
+                    ),
+                    "message": str(exc.detail),
+                },
+            )
+        )
     except Exception:
         logger.exception("chat stream failed")
         yield _sse(
@@ -107,14 +121,25 @@ async def chat(
     state = http_request.app.state
     if getattr(state, "outing_docs", None) is None:
         state.outing_docs = {}
-    orchestrator = ChatOrchestrator(
-        db=db,
-        llm=state.llm,
-        store=state.store,
-        embedder=getattr(state, "embedder", None),
-        planner=getattr(state, "planner", None),
-        outing_docs=state.outing_docs,
-    )
+    if get_settings().catalogue_query_builder != "baseline":
+        from catalogue_query.orchestrator import CatalogueOrchestrator
+
+        query_store = getattr(state, "catalogue_query_store", None)
+        if query_store is None:
+            raise HTTPException(503, "catalogue experiment is not ready")
+        orchestrator = CatalogueOrchestrator(
+            query_store, state.store, getattr(state, "catalogue_guard", None)
+        )
+    else:
+        orchestrator = ChatOrchestrator(
+            db=db,
+            llm=state.llm,
+            store=state.store,
+            embedder=getattr(state, "embedder", None),
+            planner=getattr(state, "planner", None),
+            outing_docs=state.outing_docs,
+            catalogue=getattr(state, "catalogue", None),
+        )
 
     return StreamingResponse(
         _stream(

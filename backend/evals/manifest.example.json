@@ -1,0 +1,71 @@
+{
+  "run_id": "REPLACE_WITH_NEW_RUN_ID",
+  "git_commit": "0000000000000000000000000000000000000000",
+  "preregistration_commit": "0a74ad5432f4658ad9cc0a5bc92a80e9861870c8",
+  "snapshot": {
+    "release": "REPLACE_RELEASE_ID",
+    "postgis_dump_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "neo4j_dump_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "fit_table_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "variant": "clean"
+  },
+  "ontology_version": "0.2-reviewed",
+  "character_rules_version": "reviewed-v3-2026-11-07",
+  "defaults_version": "reviewed-2026-11-07-v1",
+  "embedding": {
+    "model": "text-embedding-3-small",
+    "dimensions": 1536,
+    "index_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "model": {
+    "id": "REPLACE_WITH_PINNED_MODEL_SNAPSHOT",
+    "temperature": 0,
+    "max_tokens": 2000
+  },
+  "prompts_sha256": {},
+  "policy": {
+    "guard": "A-product-grammar-v1",
+    "grammar_artifact": "neo4j:5.26.29-community@sha256:d9dd3dc7d1c78fa959191ff02dbdcbefadceaf83eee23428fb92a58cac8ad3fe",
+    "fragment_registry": "reviewed-fragments-v1",
+    "ir": "query-ir-v1"
+  },
+  "budgets": {
+    "model_calls": 6,
+    "tool_calls": 8,
+    "repairs": 1,
+    "candidates": 100,
+    "payload_kib": 128,
+    "query_ms": 500,
+    "deadline_s": 10
+  },
+  "repeats_k": 5,
+  "split": "dev",
+  "suites": [
+    "S1"
+  ],
+  "sources_sha256": {},
+  "artifacts": {
+    "postgis_dump": "REPLACE_POSTGIS_LOGICAL_EXPORT_PATH",
+    "neo4j_dump": "REPLACE_NEO4J_LOGICAL_EXPORT_PATH",
+    "fit_table": "REPLACE_FIT_TABLE_PATH",
+    "embedding_index": "REPLACE_EMBEDDING_INDEX_PATH"
+  },
+  "gold_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "oracle": {
+    "status": "requires-independent-review",
+    "author": "REPLACE_AUTHOR",
+    "cross_checked_cases": 0,
+    "soft_label_status": "unreviewed"
+  },
+  "thresholds": {
+    "X": 10,
+    "Y": 2,
+    "Z": 5
+  },
+  "prices": {
+    "input_usd_per_million": 0,
+    "output_usd_per_million": 0,
+    "embedding_usd_per_million": 0
+  },
+  "seed": 0
+}

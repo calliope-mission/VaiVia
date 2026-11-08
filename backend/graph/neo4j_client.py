@@ -19,15 +19,23 @@ logger = logging.getLogger(__name__)
 
 
 class Neo4jClient:
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        uri: str | None = None,
+        user: str | None = None,
+        password: str | None = None,
+        database: str | None = None,
+    ) -> None:
         settings = get_settings()
-        if not settings.neo4j_password:
+        credential = settings.neo4j_password if password is None else password
+        if not credential:
             raise RuntimeError(
                 "NEO4J_PASSWORD is not set — copy .env.example to .env first"
             )
-        self._database = settings.neo4j_database
+        self._database = database or settings.neo4j_database
         self._driver: AsyncDriver = AsyncGraphDatabase.driver(
-            settings.neo4j_uri, auth=(settings.neo4j_user, settings.neo4j_password)
+            uri or settings.neo4j_uri, auth=(user or settings.neo4j_user, credential)
         )
 
     async def connect(self) -> None:
@@ -120,6 +128,18 @@ class Neo4jClient:
             routing_=RoutingControl.READ,
         )
         return [record.data() for record in result.records]
+
+    async def explain_read(self, query: str, /, **params: Any) -> dict:
+        """Inspect a guarded query's physical operators before execution."""
+        result = await self._driver.execute_query(
+            Query("EXPLAIN " + query, timeout=0.5),
+            params,
+            database_=self._database,
+            routing_=RoutingControl.READ,
+        )
+        if result.summary.plan is None:
+            raise RuntimeError("query plan unavailable")
+        return result.summary.plan
 
     async def run_batched(
         self, query: str, rows: list[dict[str, Any]], /, batch_size: int = 1000

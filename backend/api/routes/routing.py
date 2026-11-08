@@ -9,7 +9,7 @@ import logging
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from api.deps import DbDep
 from api.models import (
@@ -72,7 +72,13 @@ def _verify_document(document: dict, route_id: str, row: dict) -> None:
         )
 
 
-async def _load_route_document(route_id: str, db: DbDep) -> dict:
+async def _load_route_document(
+    route_id: str,
+    db: DbDep,
+    request: Request | None = None,
+    version: int | None = None,
+    character: str | None = None,
+) -> dict:
     """The 404/503 ladder every document-backed endpoint shares.
 
     The graph answers only "does this route exist", so an unknown id 404s
@@ -81,6 +87,14 @@ async def _load_route_document(route_id: str, db: DbDep) -> dict:
     semantic-search degradation rule. What it finds is then VERIFIED against
     the (:Route) row before anything is served (_verify_document).
     """
+    if get_settings().route_mode == "catalogue":
+        if request is None or getattr(request.app.state, "catalogue", None) is None:
+            raise HTTPException(503, "catalogue store unavailable")
+        if character is not None:
+            return await request.app.state.catalogue.store.document(
+                route_id, version, character
+            )
+        return await request.app.state.catalogue.store.document(route_id, version)
     rows = await db.run_named("route_exists", route_id=route_id)
     if not rows:
         raise HTTPException(status_code=404, detail=f"unknown route {route_id!r}")
@@ -138,7 +152,9 @@ def _attribution(document: dict) -> str:
 
 
 @router.get("/routes/by-ids")
-async def routes_by_ids(ids: str, db: DbDep) -> dict:
+async def routes_by_ids(
+    ids: str, request: Request, db: DbDep, character: str | None = None
+) -> dict:
     """Hydrate route ids back into cards, in the order given.
 
     The resume path: the client stores only ids per conversation turn
@@ -149,27 +165,45 @@ async def routes_by_ids(ids: str, db: DbDep) -> dict:
     The literal path registers before the /routes/{route_id} patterns.
     """
     wanted = [part.strip() for part in ids.split(",") if part.strip()][:100]
-    routes, missing = await hydrate(db, wanted)
+    catalogue = getattr(request.app.state, "catalogue", None)
+    if character is not None and get_settings().route_mode == "catalogue":
+        if catalogue is None:
+            raise HTTPException(503, "catalogue store unavailable")
+        routes, missing = await catalogue.store.cards(wanted, character=character)
+    else:
+        routes, missing = await hydrate(db, wanted, catalogue)
     return {"routes": routes, "missing": missing}
 
 
-async def hydrate(db: Neo4jClient, ids: list[str]) -> tuple[list[dict], list[str]]:
+async def hydrate(
+    db: Neo4jClient, ids: list[str], catalogue=None
+) -> tuple[list[dict], list[str]]:
     """Saved route ids as cards, in the order given, and the ids with no
     saved :Route — reported, never silently dropped."""
+    if get_settings().route_mode == "catalogue":
+        if catalogue is None:
+            raise HTTPException(503, "catalogue store unavailable")
+        return await catalogue.store.cards(ids)
     rows = await db.run_named("routes_by_ids", route_ids=ids) if ids else []
     by_id = {row["id"]: row for row in rows}
     return [by_id[i] for i in ids if i in by_id], [i for i in ids if i not in by_id]
 
 
 @router.get("/routes/{route_id}/geojson", response_model=RouteGeoJson)
-async def get_route_geojson(route_id: str, db: DbDep) -> RouteGeoJson:
+async def get_route_geojson(
+    route_id: str,
+    request: Request,
+    db: DbDep,
+    version: int | None = None,
+    character: str | None = None,
+) -> RouteGeoJson:
     """Map payload for one saved route, read from its ROUTE DOCUMENT.
 
     The graph deliberately carries no geometry (a second home for it is how
     two truths start — graph/save_route.cypher carries none); the document is
     canonical and this endpoint is the API serving it.
     """
-    document = await _load_route_document(route_id, db)
+    document = await _load_route_document(route_id, db, request, version, character)
     geometry = document["geometry"]
     if geometry["type"] != "LineString":
         # A route held in pieces is a MultiLineString; the response model is a
@@ -213,7 +247,13 @@ PROFILE_TOLERANCE = 0.01
 
 
 @router.get("/routes/{route_id}/detail", response_model=RouteDetail)
-async def get_route_detail(route_id: str, db: DbDep) -> RouteDetail:
+async def get_route_detail(
+    route_id: str,
+    request: Request,
+    db: DbDep,
+    version: int | None = None,
+    character: str | None = None,
+) -> RouteDetail:
     """The expandable card's payload, read from the ROUTE DOCUMENT.
 
     Geometry stays on /geojson (a map payload); this serves the rest of what
@@ -223,7 +263,7 @@ async def get_route_detail(route_id: str, db: DbDep) -> RouteDetail:
     an along-route measure ('ok') or is a concatenation across the gaps of a
     multi-piece route ('approximate').
     """
-    document = await _load_route_document(route_id, db)
+    document = await _load_route_document(route_id, db, request, version, character)
 
     profile = document.get("profile")
     profile_quality = None

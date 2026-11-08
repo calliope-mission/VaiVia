@@ -1,0 +1,770 @@
+schema_version: 1
+territory: parco_dei_colli
+coordinate_order:
+- longitude
+- latitude
+review_status: needs_review
+reviewer: Oscar A.Vega
+reviewed_at: '2026-11-05T08:53:37.664Z'
+reviewed_content_hash: 504b4dcff5e9829dfeb4bdb60463923d0eb3bea593d5459710ddf1c06c91dfbb
+start_points:
+- id: maresana
+  name: Maresana
+  aliases: []
+  access_name: San Marco west track/path junction
+  coordinates:
+  - 9.6777408
+  - 45.7313151
+  source: osm:network-junction
+  coordinate_status: mapped_junction_proposed_for_owner_review
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n2000487990
+    name: '282'
+    coordinates: &id001
+    - 9.6638838
+    - 45.7371741
+    straight_line_m: 1259.88437499
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  previous_proposal:
+    coordinates:
+    - 9.6782725
+    - 45.7313261
+    source: osm:w60366420
+    access_name: Chiesa di San Marco forecourt candidate
+  source_ways:
+  - '60366422'
+  - '719120682'
+  - '1144371090'
+  snap_candidate:
+    network_vertex: 8703
+    coordinates:
+    - 9.6777408
+    - 45.7313151
+    offset_m: 0.0
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n2000487990
+    name: '282'
+    coordinates: *id001
+    straight_line_m: 1259.88437499
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1995121594
+    name: Via L. da Vinci (fronte 5)
+    coordinates:
+    - 9.6833545
+    - 45.7201556
+    straight_line_m: 1315.06468641
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2000487986
+    name: '281'
+    coordinates:
+    - 9.661333
+    - 45.7348142
+    straight_line_m: 1335.00465496
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6777408
+  - 45.7313151
+  network_vertex: 8703
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 0.0
+  review_note: ok
+- id: via_maresana
+  name: Via Maresana
+  aliases: []
+  access_name: Via Papa Giovanni XXIII stop
+  coordinates:
+  - 9.6587972
+  - 45.7219309
+  source: osm:n1997292222
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n1997292222
+    name: Via Papa Giovanni XXIII
+    coordinates: &id002
+    - 9.6587801
+    - 45.7220912
+    straight_line_m: 0.0
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  snap_candidate:
+    network_vertex: 25791
+    coordinates:
+    - 9.6587972
+    - 45.7219309
+    offset_m: 17.86635078
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n1997292222
+    name: Via Papa Giovanni XXIII
+    coordinates: *id002
+    straight_line_m: 0.0
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1997292228
+    name: Via Papa Giovanni XXIII
+    coordinates:
+    - 9.6583966
+    - 45.7223065
+    straight_line_m: 38.26201168
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n8455555692
+    name: Ponteranica (bivio via Ramera)
+    coordinates:
+    - 9.6568542
+    - 45.7221351
+    straight_line_m: 150.01101195
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6587801
+  - 45.7220912
+  network_vertex: 25791
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 17.86635078
+  review_note: ok
+- id: citta_alta
+  name: Città Alta
+  aliases:
+  - Citta Alta
+  - Upper Town
+  access_name: Largo Colle Aperto 8 stop
+  coordinates:
+  - 9.6581254
+  - 45.7067835
+  source: osm:n664041965
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n664041965
+    name: Largo Colle Aperto 8
+    coordinates: &id003
+    - 9.6580553
+    - 45.7067719
+    straight_line_m: 0.0
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  snap_candidate:
+    network_vertex: 12655
+    coordinates:
+    - 9.6581254
+    - 45.7067835
+    offset_m: 5.60897939
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n664041965
+    name: Largo Colle Aperto 8
+    coordinates: *id003
+    straight_line_m: 0.0
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n925058774
+    name: Colle Aperto
+    coordinates:
+    - 9.6583772
+    - 45.7064546
+    straight_line_m: 43.26748197
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n12390509813
+    name: Colle Aperto
+    coordinates:
+    - 9.6574582
+    - 45.7064901
+    straight_line_m: 56.06229774
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6580553
+  - 45.7067719
+  network_vertex: 12655
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 5.60897939
+  review_note: ok
+- id: valtesse
+  name: Valtesse
+  aliases: []
+  access_name: Sant’Antonio square stop 274
+  coordinates:
+  - 9.6626571
+  - 45.7174739
+  source: osm:n579336560
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n579336560
+    name: '274'
+    coordinates: &id004
+    - 9.6627787
+    - 45.717441
+    straight_line_m: 0.0
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  snap_candidate:
+    network_vertex: 7015
+    coordinates:
+    - 9.6626571
+    - 45.7174739
+    offset_m: 10.14901288
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n579336560
+    name: '274'
+    coordinates: *id004
+    straight_line_m: 0.0
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n579336562
+    name: '293'
+    coordinates:
+    - 9.6628634
+    - 45.7172348
+    straight_line_m: 23.84814102
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1674328177
+    name: Via Pietro Ruggeri da Stabello
+    coordinates:
+    - 9.6639462
+    - 45.7162809
+    straight_line_m: 157.75973887
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6627787
+  - 45.717441
+  network_vertex: 7015
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 10.14901288
+  review_note: ok
+- id: valverde
+  name: Valverde
+  aliases: []
+  access_name: Via Valmarina 25 access candidate
+  coordinates:
+  - 9.6487882
+  - 45.7229686
+  source: osm:n8283470608
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n1674328175
+    name: Via Ramera 62
+    coordinates: &id005
+    - 9.654367
+    - 45.7233958
+    straight_line_m: 416.06483184
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  snap_candidate:
+    network_vertex: 7739
+    coordinates:
+    - 9.6487882
+    - 45.7229686
+    offset_m: 20.95694828
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n1674328175
+    name: Via Ramera 62
+    coordinates: *id005
+    straight_line_m: 416.06483184
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1674328168
+    name: '304'
+    coordinates:
+    - 9.6513947
+    - 45.7265008
+    straight_line_m: 432.71404473
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1674328174
+    name: '317'
+    coordinates:
+    - 9.6546999
+    - 45.7231
+    straight_line_m: 439.50544148
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6490574
+  - 45.7229685
+  network_vertex: 7739
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 20.95694828
+  review_note: ok
+- id: monterosso
+  name: Monterosso
+  aliases: []
+  access_name: Via Quintino Alto access candidate
+  coordinates:
+  - 9.6768211
+  - 45.7224788
+  source: osm:w52029160
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n1995121595
+    name: Via L. da Vinci (fronte 29)
+    coordinates: &id006
+    - 9.6814722
+    - 45.7188083
+    straight_line_m: 545.4789979
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: needs_change
+  connector: null
+  snap_candidate:
+    network_vertex: 7803
+    coordinates:
+    - 9.6766209
+    - 45.7224905
+    offset_m: 15.63965721
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n1995121595
+    name: Via L. da Vinci (fronte 29)
+    coordinates: *id006
+    straight_line_m: 545.4789979
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1995121594
+    name: Via L. da Vinci (fronte 5)
+    coordinates:
+    - 9.6833545
+    - 45.7201556
+    straight_line_m: 570.42314437
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n621487654
+    name: San Colombano
+    coordinates:
+    - 9.6713023
+    - 45.7188546
+    straight_line_m: 588.94772063
+    walking_access_verified: false
+    service_verified: false
+  review_note: change starting point to the end of via bassani
+- id: sorisole
+  name: Sorisole
+  aliases: []
+  access_name: Pisgiù guidepost access
+  coordinates:
+  - 9.6608886
+  - 45.7531563
+  source: osm:n7533955808
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n1998793841
+    name: Piazza Alpini
+    coordinates: &id007
+    - 9.6628613
+    - 45.7443673
+    straight_line_m: 988.85269162
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: needs_change
+  connector: null
+  snap_candidate:
+    network_vertex: 8373
+    coordinates:
+    - 9.660997
+    - 45.7531929
+    offset_m: 9.36404832
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n1998793841
+    name: Piazza Alpini
+    coordinates: *id007
+    straight_line_m: 988.85269162
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1998793850
+    name: Piazza Alpini
+    coordinates:
+    - 9.6625475
+    - 45.7442513
+    straight_line_m: 998.14086895
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2000205918
+    name: '1075'
+    coordinates:
+    - 9.6603674
+    - 45.7441305
+    straight_line_m: 1004.00470544
+    walking_access_verified: false
+    service_verified: false
+  review_note: Change starting point to Chiesa prepositurale di Sorisole.
+- id: ponteranica_alta
+  name: Ponteranica Alta
+  aliases: []
+  access_name: San Vincenzo e Sant’Alessandro forecourt candidate
+  coordinates:
+  - 9.6684219
+  - 45.737573
+  source: osm:w81354129
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n2000487990
+    name: '282'
+    coordinates: &id008
+    - 9.6638838
+    - 45.7371741
+    straight_line_m: 362.17875002
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  snap_candidate:
+    network_vertex: 10556
+    coordinates:
+    - 9.6684219
+    - 45.737573
+    offset_m: 19.11625799
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n2000487990
+    name: '282'
+    coordinates: *id008
+    straight_line_m: 362.17875002
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2001497986
+    name: Via Monviso fr 9
+    coordinates:
+    - 9.661714
+    - 45.7376347
+    straight_line_m: 530.59849885
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n1998793847
+    name: Via Papa Giovanni XXIII
+    coordinates:
+    - 9.6622658
+    - 45.7400377
+    straight_line_m: 567.55555284
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6685244
+  - 45.7374167
+  network_vertex: 10556
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 19.11625799
+  review_note: ok
+- id: rosciano
+  name: Rosciano
+  aliases: []
+  access_name: Via Rosciano / Via Maresana junction
+  coordinates:
+  - 9.6670991
+  - 45.731162
+  source: osm:network-junction
+  coordinate_status: mapped_junction_proposed_for_owner_review
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n2000487986
+    name: '281'
+    coordinates: &id009
+    - 9.661333
+    - 45.7348142
+    straight_line_m: 605.14715491
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  previous_proposal:
+    coordinates:
+    - 9.667896
+    - 45.7313026
+    source: osm:n6627743214
+    access_name: Grotta Santuario Rosciano access candidate
+  source_ways:
+  - '45552452'
+  - '60366421'
+  - '890920599'
+  snap_candidate:
+    network_vertex: 7068
+    coordinates:
+    - 9.6670991
+    - 45.731162
+    offset_m: 0.0
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n2000487986
+    name: '281'
+    coordinates: *id009
+    straight_line_m: 605.14715491
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2000487990
+    name: '282'
+    coordinates:
+    - 9.6638838
+    - 45.7371741
+    straight_line_m: 713.54684311
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2001497986
+    name: Via Monviso fr 9
+    coordinates:
+    - 9.661714
+    - 45.7376347
+    straight_line_m: 832.60811441
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6670991
+  - 45.731162
+  network_vertex: 7068
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 0.0
+  review_note: ok
+- id: paladina
+  name: Paladina
+  aliases: []
+  access_name: Via Breno / Via Castellina junction
+  coordinates:
+  - 9.6114367
+  - 45.7312695
+  source: osm:network-junction
+  coordinate_status: mapped_junction_proposed_for_owner_review
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n2059984220
+    name: Via Roma
+    coordinates: &id010
+    - 9.6108727
+    - 45.7312582
+    straight_line_m: 43.91828827
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: approved
+  connector: null
+  previous_proposal:
+    coordinates:
+    - 9.6108727
+    - 45.7312582
+    source: osm:n2059984220
+    access_name: Via Roma stop, park approach
+  source_ways:
+  - '53269098'
+  - '656572578'
+  - '832569329'
+  snap_candidate:
+    network_vertex: 8074
+    coordinates:
+    - 9.6114367
+    - 45.7312695
+    offset_m: 0.0
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n2059984220
+    name: Via Roma
+    coordinates: *id010
+    straight_line_m: 43.91828827
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n4161676091
+    name: null
+    coordinates:
+    - 9.6107842
+    - 45.7312021
+    straight_line_m: 51.33846387
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2059007413
+    name: Bruno moto (provinciale)
+    coordinates:
+    - 9.6091888
+    - 45.7318619
+    straight_line_m: 186.94852326
+    walking_access_verified: false
+    service_verified: false
+  source_coordinates:
+  - 9.6114367
+  - 45.7312695
+  network_vertex: 8074
+  reviewed_network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+  snap_offset_m: 0.0
+  review_note: ok
+- id: torre_boldone
+  name: Torre Boldone
+  aliases: []
+  access_name: Via Gaetano Donizetti stop, Gaito approach
+  coordinates:
+  - 9.7050081
+  - 45.7209902
+  source: osm:n2023201735
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n2023201735
+    name: Via Gaetano Donizetti
+    coordinates: &id011
+    - 9.7050081
+    - 45.7209902
+    straight_line_m: 0.0
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: needs_change
+  connector: null
+  snap_candidate:
+    network_vertex: 12272
+    coordinates:
+    - 9.7050045
+    - 45.7208981
+    offset_m: 10.24037028
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n2023201735
+    name: Via Gaetano Donizetti
+    coordinates: *id011
+    straight_line_m: 0.0
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2023201725
+    name: Via Gaetano Donizetti
+    coordinates:
+    - 9.7049602
+    - 45.720865
+    straight_line_m: 14.40646713
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2023201729
+    name: Via Borghetto
+    coordinates:
+    - 9.706034
+    - 45.7186523
+    straight_line_m: 271.84571472
+    walking_access_verified: false
+    service_verified: false
+  review_note: move the starting point to chiesa minore di san lorenzo a redona
+- id: alzano_lombardo
+  name: Alzano Lombardo
+  aliases: []
+  access_name: Via Martino Zanchi stop, foothill approach
+  coordinates:
+  - 9.72663
+  - 45.7323327
+  source: osm:n7442148214
+  coordinate_status: observed_feature_or_geocoder_seed
+  access_modes:
+  - on_foot
+  nearest_stop:
+    source: osm:n7442148214
+    name: Via Martino Zanchi
+    coordinates: &id012
+    - 9.72663
+    - 45.7323327
+    straight_line_m: 0.0
+    walking_distance_m: null
+    walking_access_verified: false
+    service_verified: false
+  review_status: needs_change
+  connector: null
+  snap_candidate:
+    network_vertex: 10228
+    coordinates:
+    - 9.7265678
+    - 45.7323307
+    offset_m: 4.84649817
+    component_id: 1
+    within_30m: true
+    access_verified: false
+  stop_candidates:
+  - osm_id: n7442148214
+    name: Via Martino Zanchi
+    coordinates: *id012
+    straight_line_m: 0.0
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n2034817276
+    name: Piazza Garibaldi 22
+    coordinates:
+    - 9.7283321
+    - 45.7317183
+    straight_line_m: 149.04910628
+    walking_access_verified: false
+    service_verified: false
+  - osm_id: n13975140020
+    name: Alzano Lombardo - Via Provinciale (Ospedale)
+    coordinates:
+    - 9.7246492
+    - 45.732314
+    straight_line_m: 154.19152964
+    walking_access_verified: false
+    service_verified: false
+  review_note: current starting point too far from the urban border. Move it to Chiesa
+    di San Rocco a Ranica.
+suggestions_only:
+- San Vigilio
+- Colle Aperto (independent start)
+- Sombreno
+- Mozzo
+- Astino
+- Ranica / San Rocco

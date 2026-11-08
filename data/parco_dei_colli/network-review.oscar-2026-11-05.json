@@ -1,0 +1,69 @@
+{
+  "reviewer": "Oscar A.Vega",
+  "reviewed_at": "2026-11-05T08:53:37.664Z",
+  "decision": "approved",
+  "network_hash": "7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde",
+  "report_hash": "0e442a468ab803c1a30adf8f7708f8fba948a5d8c78ab3ae86ae38b0832c4e24",
+  "start_decisions": [
+    {
+      "id": "maresana",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "via_maresana",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "citta_alta",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "valtesse",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "valverde",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "monterosso",
+      "decision": "needs_change",
+      "note": "change starting point to the end of via bassani"
+    },
+    {
+      "id": "sorisole",
+      "decision": "needs_change",
+      "note": "Change starting point to Chiesa prepositurale di Sorisole."
+    },
+    {
+      "id": "ponteranica_alta",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "rosciano",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "paladina",
+      "decision": "approved",
+      "note": "ok"
+    },
+    {
+      "id": "torre_boldone",
+      "decision": "needs_change",
+      "note": "move the starting point to chiesa minore di san lorenzo a redona"
+    },
+    {
+      "id": "alzano_lombardo",
+      "decision": "needs_change",
+      "note": "current starting point too far from the urban border. Move it to Chiesa di San Rocco a Ranica."
+    }
+  ]
+}

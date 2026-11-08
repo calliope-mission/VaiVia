@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 
 import { fetchRouteGeoJson } from './api';
-import { inlineLine, needsFetch, recordLine, type LineEntry } from './mapTurn';
+import { inlineLine, needsFetch, recordLine, routeCacheKey, type LineEntry } from './mapTurn';
 import type { Loop } from './types';
 
 /**
@@ -26,19 +26,20 @@ export function useRouteLines() {
   }
 
   async function ensure(loop: Loop): Promise<void> {
-    if (!needsFetch(known.current.get(loop.id)) || inFlight.current.has(loop.id)) return;
+    const key = routeCacheKey(loop);
+    if (!needsFetch(known.current.get(key)) || inFlight.current.has(key)) return;
     const inline = inlineLine(loop);
     if (inline) {
-      settle(loop.id, inline);
+      settle(key, inline);
       return;
     }
-    inFlight.current.add(loop.id);
+    inFlight.current.add(key);
     try {
-      settle(loop.id, recordLine(await fetchRouteGeoJson(loop.id), loop.id));
+      settle(key, recordLine(await fetchRouteGeoJson(loop.id, loop.version, loop.geometry_character), loop.id));
     } catch {
-      settle(loop.id, { status: 'error' });
+      settle(key, { status: 'error' });
     } finally {
-      inFlight.current.delete(loop.id);
+      inFlight.current.delete(key);
     }
   }
 

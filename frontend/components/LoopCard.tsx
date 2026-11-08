@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, type KeyboardEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 
 import { SAC_ORDER } from '@/lib/difficulty';
 import { distance, distanceFigure, elevation, elevationFigure } from '@/lib/format';
@@ -125,7 +125,7 @@ export function exigentWarning(loop: Loop): string | null {
 export function routeEnds(loop: Loop): string | null {
   const start = loop.start_names?.[0] ?? null;
   const circular = loop.shape === 'loop' || loop.shape === 'circular';
-  const goes = loop.shape === 'destination' || loop.shape === 'out_and_back';
+  const goes = loop.shape === 'destination' || loop.shape === 'out_and_back' || loop.shape === 'one_way';
   // A destination route is named "To <place>"; any other name (an OSM
   // relation's) is the route's own, not where it ends.
   const named = loop.name?.startsWith('To ') ? loop.name.slice(3) : null;
@@ -181,7 +181,7 @@ export function LoopCard({
   // than an id or a made-up label.
   const heading =
     loop.name ??
-    (loop.ref ? `Sentiero ${loop.ref}` : `${distance(loop.distance_m)} ${loop.activity} loop`);
+    (loop.ref ? `Trail ${loop.ref}` : `${distance(loop.distance_m)} ${loop.activity} loop`);
   const warning = exigentWarning(loop);
   const ends = routeEnds(loop);
   const status = line?.status;
@@ -219,8 +219,8 @@ export function LoopCard({
             <span
               className="train"
               role="img"
-              aria-label="Reachable by train"
-              title="Reachable by train — the start is a station or a bus stop"
+              aria-label={loop.kind === 'catalogue' ? 'Public transport verified' : 'Reachable by train'}
+              title={loop.kind === 'catalogue' ? 'Public transport walking access and service verified' : 'Reachable by train — the start is a station or a bus stop'}
             >
               <Icon name="station" />
             </span>
@@ -243,8 +243,21 @@ export function LoopCard({
         </span>
       </div>
 
+      {loop.availability === 'closed' && <p className="detail-note vv-body-sm">Operator status: route closed. Choose another outing.</p>}
+      {loop.match_status === 'alternative' && (
+        <div className="detail-block" aria-label="Alternative route differences">
+          <span className="vv-label">Alternative — does not meet all constraints</span>
+          {loop.differences?.map((difference) => <p className="detail-note vv-body-sm" key={difference}>{difference}</p>)}
+        </div>
+      )}
+      {loop.catalogue_group !== undefined && <p className="fact vv-body-sm">Outing {loop.catalogue_group} · {loop.character?.replaceAll('_', ' ')}</p>}
+      {loop.estimated_minutes !== undefined && (
+        <p className="fact vv-body-sm">Estimated moving time: {loop.estimated_minutes_range && loop.estimated_minutes_range[0] !== loop.estimated_minutes_range[1] ? `${Math.round(loop.estimated_minutes_range[0])}–${Math.round(loop.estimated_minutes_range[1])}` : Math.round(loop.estimated_minutes)} min
+          {' · '}{loop.duration_basis?.replaceAll('_', ' ')}
+        </p>
+      )}
       {status === 'missing' && (
-        <p className="line-note vv-body-sm">No map line — this route is no longer saved.</p>
+        <p className="line-note vv-body-sm">{loop.kind === 'catalogue' ? 'No map line — this route version is unavailable.' : 'No map line — this route is no longer saved.'}</p>
       )}
       {status === 'error' && (
         <p className="line-note line-note-retry vv-body-sm">
@@ -328,42 +341,57 @@ function LoopDetail({
   messageId?: string;
   conversationId?: string;
 }) {
+  const [showReturn, setShowReturn] = useState(false);
+  const returnOption = loop.return_options?.[0];
+  const displayedLine: LineEntry | undefined = showReturn && returnOption
+    ? { status: 'ok', feature: { type: 'Feature', properties: { route_id: loop.id, leg: 'return' }, geometry: returnOption.geometry } }
+    : line;
   // Memoised so the profile is not rebuilt on every streamed word.
   const profile = useMemo((): DrawnProfile | null => {
-    const series = loop.profile ?? detail?.profile ?? null;
+    const series = showReturn && returnOption ? returnOption.profile : loop.profile ?? detail?.profile ?? null;
     return series && series.distance_m.length >= 2
       ? {
           series,
-          spans: loop.spans,
-          shares: loop.spans
+          spans: showReturn ? undefined : loop.spans,
+          shares: showReturn && returnOption ? sharesFromDistribution(returnOption.surface ?? {}) : loop.spans
             ? sharesFromSpans(loop.spans)
             : sharesFromDistribution(loop.surface ?? detail?.surface?.distribution ?? {}),
-          quality: loop.profile ? 'ok' : (detail?.profile_quality ?? null),
+          quality: showReturn && returnOption ? 'ok' : loop.profile ? 'ok' : (detail?.profile_quality ?? null),
         }
       : null;
-  }, [loop, detail]);
+  }, [loop, detail, showReturn, returnOption]);
   // A saved route's profile is still on its way while the detail is; a drawn
   // route never fetches one, so it can only be there or honestly absent.
   const fetching = loop.profile === undefined && detail === undefined;
 
-  const up = elevation(loop.ascent_m);
-  const down = elevation(loop.descent_m);
+  const displayed = showReturn && returnOption ? {
+    ...loop, ...returnOption.measures,
+    descent_m: returnOption.measures.descent_m ?? null,
+    lowest_m: returnOption.profile ? Math.min(...returnOption.profile.elevation_m) : null,
+    highest_m: returnOption.profile ? Math.max(...returnOption.profile.elevation_m) : null,
+    sac_scale: returnOption.difficulty?.sac_scale ?? null,
+    sac_max: returnOption.difficulty?.sac_max ?? null,
+    graded_share: returnOption.difficulty?.graded_share ?? null,
+    mtb_rideable: null, mtb_scale: null,
+  } : loop;
+  const up = elevation(displayed.ascent_m);
+  const down = elevation(displayed.descent_m);
   const figures: { label: string; value: string }[] = [];
   if (up) figures.push({ label: 'up', value: up });
   if (down) figures.push({ label: 'down', value: down });
-  if (loop.highest_m !== null && loop.lowest_m !== null) {
+  if (displayed.highest_m !== null && displayed.lowest_m !== null) {
     figures.push({
       label: 'heights',
-      value: `${Math.round(loop.lowest_m)}–${Math.round(loop.highest_m)} m`,
+      value: `${Math.round(displayed.lowest_m)}–${Math.round(displayed.highest_m)} m`,
     });
   }
 
-  const walk = walkGrade(loop);
-  const ride = rideGrade(loop);
-  const warning = exigentWarning(loop);
-  const gradedShare = loop.graded_share ?? detail?.difficulty?.graded_share ?? null;
-  const walkWords = loop.sac_scale
-    ? ` ${(SAC_LABEL[loop.sac_scale] ?? '').split(' ').slice(1).join(' ')}`
+  const walk = walkGrade(displayed);
+  const ride = rideGrade(displayed);
+  const warning = exigentWarning(displayed);
+  const gradedShare = displayed.graded_share ?? (showReturn ? null : detail?.difficulty?.graded_share) ?? null;
+  const walkWords = displayed.sac_scale
+    ? ` ${(SAC_LABEL[displayed.sac_scale] ?? '').split(' ').slice(1).join(' ')}`
     : '';
   const rideWords =
     ride.code === '✕'
@@ -381,7 +409,7 @@ function LoopDetail({
       {/* The map's own gestures stay on the map: a pan must not bubble up
           to the card. */}
       <div onClick={(event) => event.stopPropagation()}>
-        <CardMap routeId={loop.id} line={line} />
+        <CardMap routeId={loop.id} line={displayedLine} />
       </div>
       {profile ? (
         <RouteProfile profile={profile} />
@@ -393,6 +421,25 @@ function LoopDetail({
         </p>
       )}
 
+      {loop.venue && (
+        <div className="detail-block">
+          <span className="vv-label">{loop.venue.name ?? 'Destination venue'}</span>
+          <p className="fact vv-body-sm">{loop.venue.tags.opening_hours
+            ? `Listed opening hours: ${loop.venue.tags.opening_hours}`
+            : 'Opening hours unknown — check before you go'}</p>
+        </div>
+      )}
+      {returnOption && (
+        <div className="detail-block">
+          <span className="vv-label">Separate return option</span>
+          <p className="fact vv-body-sm">{distance(returnOption.measures.distance_m)} · estimated moving time {Math.round(returnOption.estimated_minutes)} min</p>
+          <button type="button" className="detail-toggle" onClick={() => setShowReturn((v) => !v)}>
+            {showReturn ? 'Show outbound route' : 'Show return route'}
+          </button>
+          <p className="detail-note vv-body-sm">Map and profile: {showReturn ? 'return to start' : 'outbound route'}. Return is excluded from the outbound estimate.</p>
+        </div>
+      )}
+      {showReturn && <span className="vv-label">Return leg metrics</span>}
       {figures.length > 0 && (
         <div className="detail-figures">
           {figures.map((item) => (
@@ -415,11 +462,12 @@ function LoopDetail({
 
       {startName && (
         <p className="fact vv-body-sm">
-          Starts at {startName}
-          {loop.car_free ? ' · reachable by train' : ''}
+          {showReturn ? 'Returns to' : 'Starts at'} {startName}
+          {loop.car_free && loop.kind !== 'catalogue' ? ' · reachable by train' : ''}
         </p>
       )}
 
+      {loop.transport_status && <p className="fact vv-body-sm">{loop.transport_status}</p>}
       {loop.continuous === false && loop.pieces !== null && (
         <p className="detail-note vv-body-sm">
           Mapped in {loop.pieces} pieces — the route exists, our network has
@@ -438,7 +486,7 @@ function LoopDetail({
         </div>
       )}
 
-      <Sources id={loop.id} attribution={detail?.attribution} />
+      <Sources id={loop.id} attribution={detail?.attribution} catalogue={loop.kind === 'catalogue'} />
 
       {/* The card body may be a button, so every click and every typed
           character in here has to stop at the detail. */}

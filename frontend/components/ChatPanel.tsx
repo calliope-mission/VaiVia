@@ -7,6 +7,7 @@ import { cardKey, closeCard, openCard } from '@/lib/openCards';
 import { isAuthConfigured } from '@/lib/supabaseClient';
 import type { ChatMessage, Loop } from '@/lib/types';
 import { useRouteDetails } from '@/lib/useRouteDetails';
+import { routeCacheKey } from '@/lib/mapTurn';
 import { useRouteLines } from '@/lib/useRouteLines';
 
 
@@ -19,7 +20,11 @@ import { TrailCard } from './TrailCard';
 /** Three asks that DRAW on the parity pack (checked 2026-09-25; golden g64,
  *  g65, g61). A starter that decomposes to a trail search is a dead starter:
  *  "a two hour mountain bike ride" did, and answered nothing. */
-const SUGGESTIONS = [
+const IS_CATALOGUE = process.env.NEXT_PUBLIC_ROUTE_MODE === 'catalogue';
+const SUGGESTIONS = IS_CATALOGUE ? [
+  'A 1-hour walk with kids', 'A 1-hour bike ride',
+  'A 2-hour hike to a peak', 'A nature walk to a restaurant',
+] : [
   'an easy half-day walk around Bergamo, starting from the station',
   'a hike loop of about two hours from Lecco, no asphalt',
   'an easy mountain bike loop from Bergamo, about two hours',
@@ -28,17 +33,30 @@ const SUGGESTIONS = [
 /** Refinement chips under a drawn answer: each tap is a TYPED delta the
  *  backend merges in Python — no model call, values computed from the cards
  *  on screen so "shorter" means shorter than what you are looking at. */
-function chipsFor(loops: Loop[]): { label: string; chip: Record<string, unknown> }[] {
+function chipsFor(loops: Loop[], catalogue = false): { label: string; chip: Record<string, unknown> }[] {
   if (loops.length === 0) return [];
   const minKm = Math.min(...loops.map((l) => l.distance_m)) / 1000;
   const climbs = loops.map((l) => l.ascent_m).filter((a): a is number => a !== null);
-  const shorterKm = Math.max(1, Math.round(minKm * 0.75));
-  const chips: { label: string; chip: Record<string, unknown> }[] = [
-    { label: `shorter — under ${shorterKm} km`, chip: { max_distance_km: shorterKm } },
-  ];
-  if (climbs.length > 0) {
-    const easier = Math.max(50, Math.round((Math.min(...climbs) * 0.6) / 50) * 50);
-    chips.push({ label: `less climbing — under ${easier} m`, chip: { max_ascent_m: easier } });
+  const chips: { label: string; chip: Record<string, unknown> }[] = [];
+  if (catalogue) {
+    // A fixed minimum can raise a limit for a short/flat catalogue route.
+    // Round down to metres and omit reductions that cannot be meaningful.
+    const shorterKm = Math.floor(minKm * 750) / 1000;
+    if (Number.isFinite(shorterKm) && shorterKm > 0 && shorterKm < minKm) {
+      chips.push({ label: `shorter — at most ${shorterKm} km`, chip: { max_distance_km: shorterKm } });
+    }
+    const minClimb = Math.min(...climbs);
+    if (Number.isFinite(minClimb) && minClimb > 0) {
+      const easier = Math.floor(minClimb * 0.6);
+      chips.push({ label: `less climbing — at most ${easier} m`, chip: { max_ascent_m: easier } });
+    }
+  } else {
+    const shorterKm = Math.max(1, Math.round(minKm * 0.75));
+    chips.push({ label: `shorter — under ${shorterKm} km`, chip: { max_distance_km: shorterKm } });
+    if (climbs.length > 0) {
+      const easier = Math.max(50, Math.round((Math.min(...climbs) * 0.6) / 50) * 50);
+      chips.push({ label: `less climbing — under ${easier} m`, chip: { max_ascent_m: easier } });
+    }
   }
   chips.push({ label: 'no asphalt', chip: { surface_exclusions: ['asphalt'] } });
   return chips;
@@ -97,6 +115,14 @@ export function ChatPanel({
   // has already granted geolocation — this never prompts; an explicit "use
   // my location" affordance can, later. Sent typed on every ask; the
   // backend validates it to coverage and attaches it after extraction.
+  const [locationNotice, setLocationNotice] = useState('');
+  function useLocation() {
+    if (!navigator.geolocation) { setLocationNotice('Location is unavailable. Name a park start instead.'); return; }
+    navigator.geolocation.getCurrentPosition((pos) => {
+      nearRef.current = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      setLocationNotice('Location ready for near-me requests.');
+    }, () => setLocationNotice('Location was not shared. Name a park start instead.'), { maximumAge: 600_000 });
+  }
   const nearRef = useRef<{ lat: number; lon: number } | null>(null);
   useEffect(() => {
     if (!('permissions' in navigator) || !('geolocation' in navigator)) return;
@@ -132,7 +158,7 @@ export function ChatPanel({
   function open(loop: Loop, key: string) {
     setOpenKeys((current) => openCard(current, key));
     void lines.ensure(loop);
-    if (loop.profile === undefined) void routes.load(loop.id);
+    if (loop.profile === undefined) void routes.load(loop.id, loop.version, loop.geometry_character);
   }
 
   async function submit(text: string, chip?: Record<string, unknown>) {
@@ -303,8 +329,8 @@ export function ChatPanel({
                       expanded={openKeys.includes(key)}
                       onOpen={(picked) => open(picked, key)}
                       onClose={() => setOpenKeys((current) => closeCard(current, key))}
-                      line={lines.lines[loop.id]}
-                      detail={routes.details[loop.id]}
+                      line={lines.lines[routeCacheKey(loop)]}
+                      detail={routes.details[routeCacheKey(loop)]}
                       favorited={favorites?.has(loop.id) ?? false}
                       onToggleFavorite={onToggleFavorite}
                     />
@@ -313,16 +339,31 @@ export function ChatPanel({
               </FoldedCards>
             )}
 
+            {message.results?.alternatives && message.results.alternatives.length > 0 && (
+              <div aria-label="Approved alternatives">
+                <span className="vv-label">Alternatives — differences shown on each card</span>
+                {message.results.alternatives.map((loop) => {
+                  const key = cardKey(index, loop.id);
+                  return <LoopCard key={routeCacheKey(loop)} loop={loop}
+                    messageId={message.messageId} conversationId={conversationId ?? undefined}
+                    expanded={openKeys.includes(key)} onOpen={(picked) => open(picked, key)}
+                    onClose={() => setOpenKeys((current) => closeCard(current, key))}
+                    line={lines.lines[routeCacheKey(loop)]} detail={routes.details[routeCacheKey(loop)]}
+                    favorited={favorites?.has(loop.id) ?? false} onToggleFavorite={onToggleFavorite} />;
+                })}
+              </div>
+            )}
+            {message.results?.unavailable_route_ids?.length ? <p className="detail-note vv-body-sm">A route version from this answer is no longer available.</p> : null}
             {/* Chips: only under the LATEST drawn answer — a tap refines the
                 conversation's standing plan, and older turns no longer speak
                 for it. */}
-            {message.results?.drawn &&
+            {(message.results?.drawn || message.results?.catalogue) &&
               !message.streaming &&
               index === messages.length - 1 &&
               message.results.loops &&
               message.results.loops.length > 0 && (
                 <div className="suggestions chips">
-                  {chipsFor(message.results.loops).map(({ label, chip }) => (
+                  {chipsFor(message.results.loops, Boolean(message.results.catalogue)).map(({ label, chip }) => (
                     <button
                       key={label}
                       type="button"
@@ -359,7 +400,7 @@ export function ChatPanel({
                   <div className="notice-body">
                     <span className="vv-label">No matches</span>
                     <p className="vv-body">
-                      Nothing fits all of that — try relaxing one constraint.
+                      {message.results.no_match_reasons?.join('; ') || 'Nothing fits all of that — try relaxing one constraint.'}
                     </p>
                   </div>
                 </div>
@@ -392,6 +433,10 @@ export function ChatPanel({
         <div ref={endRef} />
       </div>
 
+      {IS_CATALOGUE && <div className="suggestions">
+        <button type="button" onClick={useLocation} disabled={busy}>Use my location</button>
+        {locationNotice && <span role="status" className="vv-body-sm">{locationNotice}</span>}
+      </div>}
       <form
         className="composer"
         onSubmit={(event) => {

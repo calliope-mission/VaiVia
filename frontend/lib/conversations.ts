@@ -23,7 +23,7 @@ interface MessageRow {
   id?: string;
   role: string;
   content: string;
-  result_refs?: { loop_ids?: string[] } | null;
+  result_refs?: { loop_ids?: string[]; catalogue_results?: Partial<import('./types').ChatResults>; catalogue_cards?: { id: string; version: number; character?: string; geometry_character?: string; match_status: 'match' | 'alternative'; differences?: string[] }[] } | null;
 }
 
 /** Rows from the messages table -> the ChatPanel's message shape.
@@ -50,12 +50,25 @@ export function toChatMessages(
       const loops = (row.result_refs?.loop_ids ?? [])
         .map((id) => byId.get(id))
         .filter((loop): loop is Loop => Boolean(loop));
+      const savedCatalogue = row.result_refs?.catalogue_cards;
+      const approvedVersions = savedCatalogue?.flatMap((saved) => {
+        const current = (saved.geometry_character && byId.get(`${saved.id}:${saved.geometry_character}`)) || byId.get(saved.id);
+        return current && current.version === saved.version && (!saved.character || current.character === saved.character) ? [{ ...current, ...saved }] : [];
+      });
       return {
         role: row.role,
         content: row.content,
         // Only assistant turns take feedback; a user turn needs no handle.
         ...(row.role === 'assistant' && row.id && { messageId: row.id }),
-        ...(loops.length > 0 && {
+        ...(savedCatalogue ? {
+          results: {
+            kind: 'loop_search' as const,
+            ...row.result_refs?.catalogue_results,
+            loops: approvedVersions?.filter((r) => r.match_status === 'match') ?? [],
+            alternatives: approvedVersions?.filter((r) => r.match_status === 'alternative') ?? [],
+            unavailable_route_ids: savedCatalogue.filter((r) => !approvedVersions?.some((v) => v.id === r.id)).map((r) => r.id),
+          },
+        } : loops.length > 0 && {
           results: { kind: 'loop_search' as const, loops },
         }),
       };
@@ -97,16 +110,28 @@ export async function loadMessages(conversationId: string): Promise<ChatMessage[
     .limit(200);
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as MessageRow[];
-  // One hydration call for the whole conversation, not one per turn.
-  const wanted = [
-    ...new Set(rows.flatMap((row) => row.result_refs?.loop_ids ?? [])),
-  ];
-  const byId = new Map<string, Loop>();
-  if (wanted.length > 0) {
-    // A failed hydration degrades to prose-only history — the transcript
-    // must never be held hostage by the cards.
-    const hydrated = await fetchRoutesByIds(wanted).catch(() => null);
-    for (const loop of hydrated?.routes ?? []) byId.set(loop.id, loop);
+  // One call per character view across the conversation, preserving exact
+  // activity/leg metrics when an itinerary supports several characters.
+  const groups = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const saved = row.result_refs?.catalogue_cards;
+    if (saved) for (const ref of saved) {
+      const key = ref.geometry_character ?? '';
+      if (!groups.has(key)) groups.set(key, new Set());
+      groups.get(key)!.add(ref.id);
+    }
+    else for (const id of row.result_refs?.loop_ids ?? []) {
+      if (!groups.has('')) groups.set('', new Set());
+      groups.get('')!.add(id);
+    }
   }
+  const byId = new Map<string, Loop>();
+  await Promise.all([...groups].map(async ([character, ids]) => {
+    const hydrated = await (character ? fetchRoutesByIds([...ids], character) : fetchRoutesByIds([...ids])).catch(() => null);
+    for (const loop of hydrated?.routes ?? []) {
+      byId.set(loop.geometry_character ? `${loop.id}:${loop.geometry_character}` : loop.id, loop);
+      if (!byId.has(loop.id)) byId.set(loop.id, loop);
+    }
+  }));
   return toChatMessages(rows, byId);
 }

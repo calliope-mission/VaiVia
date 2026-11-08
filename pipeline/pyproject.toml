@@ -9,7 +9,8 @@ dependencies = [
     # and anything that needs a unit test or a plot.
     "geopandas>=1.0", # dataframe transforms, QA analysis, testable geometry logic
     "shapely>=2.0", # vectorised geometry, no DB in the test loop
-    "pyproj>=3.6", # real CRS handling: 4326 <-> 32632
+    "pyproj>=3.6",
+    "rasterio>=1.4", # crop the native regional IMG/IGE terrain raster before PostGIS loading # real CRS handling: 4326 <-> 32632
     "osmium>=4.0", # streaming the Geofabrik PBF, tag-complete
     "psycopg[binary]>=3.2", # the PostGIS boundary
     # Not used directly: GeoPandas builds an engine internally, so everything
@@ -31,6 +32,8 @@ dependencies = [
 vaivia-routes = { path = "../shared/routes", editable = true }
 
 [dependency-groups]
+# Real cross-tier checks run in a disposable database on the isolated Parco stack.
+integration = ["fastapi>=0.110", "uvicorn>=0.29", "asyncpg>=0.31", "neo4j>=5.19", "httpx>=0.27", "pydantic-settings>=2.2", "openai>=3.1"]
 # The state notebook (notebooks/state.ipynb). Not in `dev` because a normal
 # `uv sync` should not pull a Jupyter stack to run the tests: this group is for
 # whoever refreshes the review page. Everything the notebook DRAWS with --
@@ -55,6 +58,7 @@ extend-exclude = ["notebooks/*.ipynb"]
 
 [tool.black]
 line-length = 88
+target-version = ["py311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

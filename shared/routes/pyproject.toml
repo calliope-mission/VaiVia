@@ -5,6 +5,7 @@ description = "VaiVia route engine shared by the pipeline and the backend: the p
 requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
+    "pyyaml>=6.0",
     "scipy>=1.11",
 ]
 
