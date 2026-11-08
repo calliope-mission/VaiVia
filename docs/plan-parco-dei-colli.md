@@ -1,7 +1,7 @@
 ---
 status: active
 step: product
-next: Finish real candidate generation, then review territorial evidence, measured calibration and exact route/character versions before publication.
+next: Review the seven evidence-needed candidates and generator failures; collect territorial attestations and measured calibration before route approval and publication.
 ---
 
 # Parco dei Colli di Bergamo — approved plan
@@ -383,7 +383,7 @@ unchanged. Explicit user constraints continue to apply independently.
 - [x] Freeze the genuine reviewed starts, character configuration and feasibility hashes.
 - [x] Correct a real-data surface precision failure using original measured lengths, without cap margins or normalization of rounded card shares.
 - [x] Verify 453 pipeline/shared tests (one optional skip); compare original and cached directional routing costs and core crossing order on the actual isolated network.
-- [ ] Complete the first territorial candidate build and inspect the stored review queues.
+- [x] Complete the first territorial candidate build and inspect the stored review queues.
 - [ ] Owner evidence, measured calibration and exact route/character decisions before publication.
 
 The offline build uses four searches in parallel over one exported PostgreSQL
@@ -391,3 +391,43 @@ snapshot, stages measured proposals locally and applies the existing determinist
 selection/persistence path. It checks that the reviewed input files and database
 evidence/catalogue state have not changed before committing. All retained routes
 enter review; this operation creates no route approval, graph release or deployment.
+
+
+## First territorial candidate review set — 2026-11-08
+
+Run `parco-build-1d231ba83aeb` completed all 48 start/character searches and
+considered 5,581 proposals (including repeated geometries). The frozen owner
+inputs still matched before persistence. PostGIS contains 194 version-1 routes,
+all `needs_review`, with 776 current character assessments. Stored content and
+assessment hashes were independently recomputed; all geometries are valid.
+The exact owner feasibility approval remains current.
+
+| Creation character | Retained review candidates |
+|---|---:|
+| family_1h | 54 |
+| bike_1h | 48 |
+| summit_2h | 44 |
+| nature_to_restaurant | 48 |
+
+Seven candidates pass measured creation-character limits but need evidence:
+Via Maresana 2, Sorisole 2, Valtesse 2 and Valverde 1, all `family_1h`. The other
+187 have measured hard failures and remain inspection/tuning candidates. No
+character assessment is fully compatible or approved. Common failures include
+estimated duration, gradient and park/access-buffer traversal; missing evidence
+includes difficulty, exposure, access and restaurant return legality. These are
+review findings, not permission to weaken limits or attest unknown facts.
+
+The console now filters and paginates in PostGIS before loading geometry and
+rule bodies. Coverage uses compact current-assessment counts. On this actual
+review set, first browser load fell from 63.4 to 5.25 seconds; coverage took about
+0.1 seconds and the filtered two-route Via Maresana queue about 0.2 seconds.
+Browser checks confirmed page appending, maps after rendering, profiles,
+attribution, saved owner approval and disabled approval for unresolved rules.
+
+Validation: 456 pipeline/shared tests passed with one optional skip, six
+non-writing browser cases passed, and owned disposable PostGIS checks verified
+pagination/filtering/counts plus preset saves, reassessment, unchanged approvals,
+stale-review rejection and publication gates. The real catalogue was read-only
+during these checks. No route was approved and no release was published.
+The 48 generation searches are not 48 live English-query acceptance tests;
+question coverage and latency still require a genuinely approved serving release.

@@ -116,11 +116,24 @@ Future characters can reuse the registered facts, predicates, pace models and
 segment aggregates through configuration. A new measurement or routing algorithm
 still needs implementation and review.
 
+The first owner-approved input build (8 November 2026) retained **194 review
+candidates** across all twelve starts. Seven family candidates have no measured
+hard failures and need evidence: Via Maresana 2, Sorisole 2, Valtesse 2 and
+Valverde 1. The other 187 have measured hard failures. None is approved.
+Start with **Character: family_1h** and **Queue: Evidence needed**. Inspect maps,
+profiles and unknown rules; add supported segment attestations where appropriate.
+Use **Hard failures** to inspect measured violations and mark **needs change** or
+**rejected** with a note. Approval remains disabled until every rule passes.
+`0 approved / 3 target` therefore remains correct after this draft build.
+
 In the console, choose a coverage cell or the start/character/queue selectors.
 Expand a character assessment to inspect every threshold, actual value, margin,
 unit, verdict and evidence source. A rule click highlights its segments and
 profile intervals. Restaurant cards have separate primary, return and whole-trip
-views. Only one candidate map loads at a time; lists are paginated in groups of 20.
+views. Only one candidate map loads at a time; lists fetch groups of 20 from the server.
+**Load next 20 candidates** appends the next page. Filtering happens before full
+geometry/evidence is loaded. The local `/api/candidates` endpoint accepts
+`offset` and `limit` (1-20) and returns `has_more` and `next_offset`.
 
 Approval is for one exact route version and one character assessment. Every hard
 rule must pass; a failed or unknown rule disables approval and is checked again

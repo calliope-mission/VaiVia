@@ -56,6 +56,7 @@ async function setupFixture(page:import('@playwright/test').Page,request:import(
   const report=await(await request.get(target+'/api/feasibility')).json();
   const coverage=await(await request.get(target+'/api/coverage')).json();
   coverage.starts.forEach((s:{review_status:string})=>{s.review_status='approved'});
+  coverage.cells.forEach((c:any)=>{c.approved=0;c.candidates=0;c.status='not_generated';c.start_status='approved'});
   report.review_status='needs_review';delete report.approval;
   const state={presets,report,coverage,rejectNext:false,nextPresets:null as typeof presets|null,writes:[] as {path:string;body:any}[]};
   await page.route('**/api/**',async route=>{
@@ -134,4 +135,27 @@ test.describe('Setup review workflow',()=>{
     expect(state.writes.some(w=>w.path==='/api/presets')).toBe(false);
   });
 
+});
+
+
+test('candidate pagination fetches the next page and appends it', async ({page}) => {
+  test.skip(process.env.CATALOGUE_ADMIN_BROWSER !== '1', 'explicit loopback fixture test required');
+  const target = process.env.CATALOGUE_ADMIN_URL ?? 'http://127.0.0.1:59336';
+  expect(['localhost','127.0.0.1']).toContain(new URL(target).hostname);
+  const offsets:number[]=[];
+  await page.route('**/api/**', route => {
+    if(route.request().method()!=='GET') throw new Error('Pagination fixture may not change database state');
+    return route.fallback();
+  });
+  await page.route('**/api/candidates?**', route => {
+    const offset=Number(new URL(route.request().url()).searchParams.get('offset')||0);offsets.push(offset);
+    const candidates=Array.from({length:offset===0?20:1},(_,i)=>({...candidate,route_id:'fictional-page-'+(offset+i),document:{...candidate.document,identity:{name:'Fictional page '+(offset+i)}}}));
+    return route.fulfill({json:{candidates,has_more:offset===0,next_offset:offset===0?20:null}});
+  });
+  await page.goto(target);
+  await expect(page.locator('#routes > article')).toHaveCount(20);
+  await page.getByRole('button',{name:'Load next 20 candidates'}).click();
+  await expect(page.locator('#routes > article')).toHaveCount(21);
+  await expect(page.getByRole('button',{name:'Load next 20 candidates'})).toHaveCount(0);
+  expect(offsets).toEqual([0,20]);
 });

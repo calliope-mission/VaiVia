@@ -531,6 +531,45 @@ def exercise_admin(conn, registry, starts):
             ) as client,
         ):
             headers = {"X-Catalogue-Admin-Token": "fictional-admin-token"}
+            baseline = latest(conn)
+            first = client.get("/api/candidates", params={"limit": 2}).json()
+            second = client.get(
+                "/api/candidates", params={"limit": 2, "offset": 2}
+            ).json()
+            assert len(first["candidates"]) == len(second["candidates"]) == 2
+            assert first["has_more"] and first["next_offset"] == 2
+            assert not second["has_more"] and second["next_offset"] is None
+            assert [
+                r["route_id"] for r in first["candidates"] + second["candidates"]
+            ] == [r["route_id"] for r in baseline]
+            selected = baseline[0]
+            aa = current_assessments(conn, selected["route_id"], selected["version"])[0]
+            filtered = client.get(
+                "/api/candidates",
+                params={
+                    "start": selected["start_id"],
+                    "character": aa["character_id"],
+                    "queue": aa["result"],
+                },
+            ).json()
+            assert [r["route_id"] for r in filtered["candidates"]] == [
+                selected["route_id"]
+            ]
+            assert not filtered["has_more"]
+            coverage = client.get("/api/coverage").json()
+            for cell in coverage["cells"]:
+                relevant = [
+                    a
+                    for r in baseline
+                    if r["start_id"] == cell["start_id"]
+                    for a in current_assessments(conn, r["route_id"], r["version"])
+                    if a["character_id"] == cell["character_id"]
+                ]
+                assert cell["candidates"] == len(relevant)
+                assert cell["approved"] == sum(
+                    a["result"] == "compatible" and a["review_status"] == "approved"
+                    for a in relevant
+                )
             current = client.get("/api/presets").json()
             changes = [
                 {

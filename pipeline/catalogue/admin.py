@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from psycopg import DatabaseError
@@ -28,7 +28,7 @@ from catalogue.config import (
     review_timestamp,
     validated_assessment,
 )
-from catalogue.store import latest
+from catalogue.store import candidate_ids, coverage_counts, latest
 
 
 def create_app(
@@ -237,38 +237,30 @@ def create_app(
         starts = read_yaml(data_dir / "start_points.yaml")
         reg = registry()
         with connection_factory() as conn:
-            rows = latest(conn)
-            assessments = {
-                r["route_id"]: current_assessments(conn, r["route_id"], r["version"])
-                for r in rows
-            }
+            counts = coverage_counts(conn)
         cells = []
         for start in starts["start_points"]:
             for char in reg["characters"]:
-                relevant = [
-                    a
-                    for r in rows
-                    if r["start_id"] == start["id"]
-                    for a in assessments[r["route_id"]]
-                    if a["character_id"] == char
-                ]
+                count = counts.get(
+                    (start["id"], char), {"candidates": 0, "approved": 0}
+                )
                 cells.append(
                     {
                         "start_id": start["id"],
                         "start_name": start["name"],
                         "character_id": char,
                         "start_status": start["review_status"],
-                        "approved": sum(
-                            a["review_status"] == "approved"
-                            and a["result"] == "compatible"
-                            for a in relevant
-                        ),
-                        "candidates": len(relevant),
+                        "approved": count["approved"],
+                        "candidates": count["candidates"],
                         "target": reg["defaults"]["keep_per_start_character"]["target"],
                         "status": (
                             "start_awaiting_review"
                             if start["review_status"] != "approved"
-                            else "not_generated" if not relevant else "review_pending"
+                            else (
+                                "not_generated"
+                                if not count["candidates"]
+                                else "review_pending"
+                            )
                         ),
                     }
                 )
@@ -387,30 +379,27 @@ def create_app(
 
     @app.get("/api/candidates")
     def candidates(
-        start: str | None = None, character: str | None = None, queue: str | None = None
+        start: str | None = None,
+        character: str | None = None,
+        queue: str | None = None,
+        offset: int = Query(default=0, ge=0),
+        limit: int = Query(default=20, ge=1, le=20),
     ):
         if character and character not in registry()["characters"]:
             raise HTTPException(422, "Unknown character")
         with connection_factory() as conn:
-            rows = latest(conn)
+            ids = candidate_ids(
+                conn,
+                start=start,
+                character=character,
+                queue=queue,
+                offset=offset,
+                limit=limit + 1,
+            )
+            rows = latest(conn, route_ids=ids[:limit])
             output = []
             for r in rows:
-                if start and r["start_id"] != start:
-                    continue
                 aa = current_assessments(conn, r["route_id"], r["version"])
-                filtered = [
-                    a for a in aa if not character or a["character_id"] == character
-                ]
-                if queue and not any(
-                    (
-                        a["result"]
-                        if queue in ("compatible", "incompatible", "evidence_needed")
-                        else a["review_status"]
-                    )
-                    == queue
-                    for a in filtered
-                ):
-                    continue
                 output.append(
                     {
                         "route_id": r["route_id"],
@@ -425,7 +414,12 @@ def create_app(
                         "physical_length_m": sum(r["ground"].values()),
                     }
                 )
-            return {"candidates": output}
+            more = len(ids) > limit
+            return {
+                "candidates": output,
+                "has_more": more,
+                "next_offset": offset + len(output) if more else None,
+            }
 
     @app.post("/api/decisions")
     async def decisions(request: Request):
@@ -573,14 +567,36 @@ const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=v
 async function api(path,body){const response=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json','X-Catalogue-Admin-Token':token},body:JSON.stringify(body)}:{cache:'no-store'});const raw=await response.text();let data;try{data=JSON.parse(raw)}catch{throw new Error(response.status===403?'Local review session expired. Reload this page.':raw||'Request failed')}if(!response.ok)throw new Error(data.detail||'Request failed');return data}
 function announce(message){el('notice').textContent=message}
 function highlight(map,profile,segments,intervals){if(!map)return;map.setFilter('selected',['in',['get','id'],['literal',segments||[]]]);profile.dataset.intervals=JSON.stringify(intervals||[]);for(const rect of profile.querySelectorAll('.selection'))rect.remove();for(const span of intervals||[]){const d=Number(profile.dataset.distance)||1,rect=document.createElementNS('http://www.w3.org/2000/svg','rect');rect.setAttribute('x',800*span[0]/d);rect.setAttribute('width',800*(span[1]-span[0])/d);rect.setAttribute('height',120);rect.setAttribute('fill','#e49b35');rect.setAttribute('opacity','.3');rect.classList.add('selection');profile.append(rect)}}
-async function load(){try{const params=new URLSearchParams();for(const k of ['start','character','queue'])if(el(k).value)params.set(k,el(k).value);const {candidates}=await api('/api/candidates?'+params);for(const map of maps)map.remove();maps.clear();el('routes').replaceChildren();const pageSize=20;let position=0;const more=text('button','Load next 20 candidates');const page=()=>{for(const r of candidates.slice(position,position+pageSize))render(r);position+=pageSize;more.hidden=position>=candidates.length;el('routes').append(more)};more.onclick=page;page();if(!candidates.length)el('routes').append(text('p','No candidates in this queue. Starts, evidence and generation gates remain in force.'))}catch(e){announce(e.message)}}
+let loadGeneration=0;
+async function load(){
+ const generation=++loadGeneration;
+ for(const map of maps)map.remove();maps.clear();activeRoute=null;
+ el('routes').replaceChildren(text('p','Loading candidates…'));
+ const more=text('button','Load next 20 candidates');
+ async function page(offset){
+  more.disabled=true;
+  try{
+   const params=new URLSearchParams();for(const k of ['start','character','queue'])if(el(k).value)params.set(k,el(k).value);
+   params.set('offset',String(offset));params.set('limit','20');
+   const data=await api('/api/candidates?'+params);
+   if(generation!==loadGeneration)return;
+   if(offset===0)el('routes').replaceChildren();
+   more.remove();for(const r of data.candidates)render(r);
+   if(data.has_more){more.onclick=()=>page(data.next_offset);el('routes').append(more)}
+   if(offset===0&&!data.candidates.length)el('routes').append(text('p','No candidates in this queue. Starts, evidence and generation gates remain in force.'));
+  }catch(e){if(generation===loadGeneration)announce(e.message)}
+  finally{more.disabled=false}
+ }
+ await page(0);
+}
+
 function render(r){const article=document.createElement('article');article.append(text('h2',r.document.identity.name),text('p',r.route_id+' @'+r.version+' · created for '+r.creation_character),text('p',r.document.identity.description||''));
 const mapPanel=document.createElement('details');mapPanel.append(text('summary','Inspect map, profile and legs'));article.append(mapPanel);const legSelect=document.createElement('select');for(const [value,label] of [['primary','Primary leg'],...(r.document.catalogue.return_options.length?[['return','Separate return'],['whole','Whole itinerary']]:[])]){const option=text('option',label);option.value=value;legSelect.append(option)}mapPanel.append(legSelect);const mapNode=text('div','');mapNode.className='map';mapPanel.append(mapNode);const profile=document.createElementNS('http://www.w3.org/2000/svg','svg');profile.setAttribute('viewBox','0 0 800 120');profile.classList.add('profile');const p=r.document.profile;if(p){const lo=Math.min(...p.elevation_m),hi=Math.max(...p.elevation_m);profile.dataset.distance=p.distance_m.at(-1);const line=document.createElementNS(profile.namespaceURI,'polyline');line.setAttribute('points',p.distance_m.map((d,i)=>`${800*d/p.distance_m.at(-1)},${110-100*(p.elevation_m[i]-lo)/Math.max(1,hi-lo)}`).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke','#496b40');profile.append(line)}mapPanel.append(profile);
 article.append(text('pre',JSON.stringify({measures:r.document.measures,surface:r.document.surface,highlights:r.document.places||[],trail_references:r.document.catalogue.official_trails||[],warnings:r.document.quality?.warnings||[],source_dates:r.document.provenance,return_options:r.document.catalogue.return_options,physical_length_m:r.physical_length_m,retraced_share:r.facts.retrace_share},null,2)));
 let map;const table=document.createElement('table');for(const a of r.assessments){const body=a.body;const tr=document.createElement('tr');tr.append(text('th',a.character_id),text('td',body.result,body.result==='compatible'?'pass':'unknown'),text('td',`${body.estimated_minutes_min??'unknown'}–${body.estimated_minutes_max??'unknown'} estimated min (${body.scope})`));table.append(tr)}article.append(text('h3','Compatibility'),table);
 for(const a of r.assessments){const details=document.createElement('details');details.append(text('summary',a.character_id+' · '+a.review_status));const rules=document.createElement('table');const head=document.createElement('tr');for(const name of ['Rule / version','Scope','Limit','Measured / margin','Verdict','Evidence / covered segments'])head.append(text('th',name));rules.append(head);const priority={fail:0,unknown:1,pass:2,not_applicable:3};for(const rule of [...a.body.rules].sort((x,y)=>priority[x.status]-priority[y.status])){const row=document.createElement('tr'),margin=rule.margin;const format=value=>rule.unit==='fraction'&&typeof value==='number'?(100*value).toFixed(2)+'%':JSON.stringify(value)+(rule.unit?' '+rule.unit:'');for(const value of [rule.rule_id+' / '+a.character_version.slice(0,10),rule.scope,rule.op+' '+format(rule.limit),format(rule.measured)+(margin==null?'':' / margin '+format(margin)),rule.status,JSON.stringify(rule.evidence)])row.append(text('td',value,rule.status));row.onclick=()=>{legSelect.value=rule.scope==='return'?'return':r.document.catalogue.return_options.length&&rule.scope!=='outbound_only'?'whole':'primary';mapPanel.open=true;ensureMap();legSelect.onchange();if(map?.loaded())highlight(map,profile,rule.segment_ids,rule.intervals);else map?.once('load',()=>highlight(map,profile,rule.segment_ids,rule.intervals))};rules.append(row)}details.append(rules);const note=document.createElement('textarea');note.placeholder='Review note (required for rejection or needs change)';details.append(note);for(const decision of ['approved','rejected','needs_change']){const button=text('button',decision);button.disabled=decision==='approved'&&a.result!=='compatible';button.onclick=async()=>{try{const d={assessment_id:a.assessment_id,assessment_hash:a.body.assessment_hash,content_hash:r.content_hash,decision,note:note.value};await api('/api/decisions',{reviewer:el('reviewer').value,reviewed_at:new Date().toISOString(),decisions:[d]});decisions.push(d);announce('Decision saved. Nothing published.');load()}catch(e){announce(e.message)}};details.append(button)}article.append(details)}
 const evidence=document.createElement('details');evidence.append(text('summary','Add segment attestation'));const hashes=document.createElement('textarea');hashes.placeholder='Covered segment hashes, one per line';const claim=document.createElement('textarea');claim.placeholder='Claim JSON, e.g. {"exposed":false}';const basis=document.createElement('select');for(const v of ['field_visit','street_level_imagery','local_knowledge']){const option=text('option',v);option.value=v;basis.append(option)}const note=document.createElement('textarea');note.placeholder='Evidence basis and note';const save=text('button','Save attestation and invalidate affected approvals');save.onclick=async()=>{try{await api('/api/evidence',{reviewer:el('reviewer').value,reviewed_at:new Date().toISOString(),basis:basis.value,note:note.value,segment_hashes:hashes.value.split(/\s+/).filter(Boolean),claim:JSON.parse(claim.value)});announce('Evidence saved. Affected approvals withdrawn; reassessment queued.');load()}catch(e){announce(e.message)}};evidence.append(hashes,claim,basis,note,save);article.append(evidence);el('routes').append(article);
-function ensureMap(){if(map)return;if(activeRoute&&activeRoute!==mapPanel)activeRoute.open=false;activeRoute=mapPanel;map=new maplibregl.Map({container:mapNode,style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors · ODbL'}},layers:[{id:'osm',type:'raster',source:'osm'}]},attributionControl:{compact:false}});maps.add(map);map.on('click','segments',event=>{const id=event.features?.[0]?.properties?.id;if(!id)return;const selected=new Set(hashes.value.split(/\s+/).filter(Boolean));selected.has(id)?selected.delete(id):selected.add(id);hashes.value=[...selected].join('\n');highlight(map,profile,[...selected],[])});map.on('load',()=>{const features=r.segments.map(s=>({type:'Feature',properties:{id:s.segment_hash,surface:s.snapshot.tags.surface||'unknown'},geometry:s.snapshot.geometry}));map.addSource('segments',{type:'geojson',data:{type:'FeatureCollection',features}});map.addLayer({id:'segments',type:'line',source:'segments',paint:{'line-width':4,'line-color':['match',['get','surface'],'asphalt','#a75b4b','gravel','#b69c61','compacted','#b69c61','ground','#496b40','#777']}});map.addLayer({id:'selected',type:'line',source:'segments',filter:['==',['get','id'],''],paint:{'line-width':8,'line-color':'#f0a323'}});const bounds=new maplibregl.LngLatBounds();for(const c of r.document.geometry.coordinates)bounds.extend(c);map.fitBounds(bounds,{padding:25,maxZoom:17});legSelect.onchange()})}
+function ensureMap(){if(map)return;mapNode.dataset.ready='false';if(activeRoute&&activeRoute!==mapPanel)activeRoute.open=false;activeRoute=mapPanel;map=new maplibregl.Map({container:mapNode,style:{version:8,sources:{osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors · ODbL'}},layers:[{id:'osm',type:'raster',source:'osm'}]},attributionControl:{compact:false}});maps.add(map);map.on('click','segments',event=>{const id=event.features?.[0]?.properties?.id;if(!id)return;const selected=new Set(hashes.value.split(/\s+/).filter(Boolean));selected.has(id)?selected.delete(id):selected.add(id);hashes.value=[...selected].join('\n');highlight(map,profile,[...selected],[])});map.on('load',()=>{const features=r.segments.map(s=>({type:'Feature',properties:{id:s.segment_hash,surface:s.snapshot.tags.surface||'unknown'},geometry:s.snapshot.geometry}));map.addSource('segments',{type:'geojson',data:{type:'FeatureCollection',features}});map.addLayer({id:'segments',type:'line',source:'segments',paint:{'line-width':4,'line-color':['match',['get','surface'],'asphalt','#a75b4b','gravel','#b69c61','compacted','#b69c61','ground','#496b40','#777']}});map.addLayer({id:'selected',type:'line',source:'segments',filter:['==',['get','id'],''],paint:{'line-width':8,'line-color':'#f0a323'}});const bounds=new maplibregl.LngLatBounds();for(const c of r.document.geometry.coordinates)bounds.extend(c);map.fitBounds(bounds,{padding:25,maxZoom:17});legSelect.onchange();map.once('idle',()=>{mapNode.dataset.ready='true'})})}
 
 function displayLeg(){
  const back=r.document.catalogue.return_options[0];let geometry=r.document.geometry,p=r.document.profile;

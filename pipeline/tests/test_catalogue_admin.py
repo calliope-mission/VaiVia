@@ -20,7 +20,9 @@ def no_connection():
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setattr(admin, "latest", lambda _: [])
+    monkeypatch.setattr(admin, "latest", lambda *_args, **_kwargs: [])
+    monkeypatch.setattr(admin, "coverage_counts", lambda _: {})
+    monkeypatch.setattr(admin, "candidate_ids", lambda *_args, **_kwargs: [])
     starts = admin.read_yaml(admin.DATA / "start_points.yaml")
     pending = {"monterosso", "sorisole", "torre_boldone", "alzano_lombardo"}
     for start in starts["start_points"]:
@@ -77,3 +79,8 @@ def test_page_explains_no_direct_publication(client):
     assert "fixture-only-nonce" in html
     assert "__TOKEN__" not in html
     assert "Compatibility" in html and "Save attestation" in html
+
+
+@pytest.mark.parametrize("query", ["offset=-1", "limit=0", "limit=21"])
+def test_candidate_page_bounds_are_validated_before_database_access(client, query):
+    assert client.get("/api/candidates?" + query).status_code == 422

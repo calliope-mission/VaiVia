@@ -116,9 +116,11 @@ def persist(
     return counts
 
 
-def latest(conn) -> list[dict]:
+def latest(conn, *, route_ids: list[str] | None = None) -> list[dict]:
     from psycopg.rows import dict_row
 
+    route_filter = " AND r.route_id=ANY(%s::text[])" if route_ids is not None else ""
+    parameters = (TERRITORY, route_ids) if route_ids is not None else (TERRITORY,)
     with conn.cursor(row_factory=dict_row) as cur:
         cur.execute(
             """SELECT DISTINCT ON(r.route_id) r.*,v.version,v.content_hash,v.status,
@@ -126,11 +128,78 @@ def latest(conn) -> list[dict]:
          (SELECT coalesce(jsonb_agg(jsonb_build_object('seq',s.seq,'segment_hash',s.segment_hash,'forward',s.forward,'snapshot',s.snapshot) ORDER BY s.seq),'[]'::jsonb)
           FROM catalogue.route_segment s WHERE s.route_id=v.route_id AND s.version=v.version) AS segments
          FROM catalogue.validated_route r
-         JOIN catalogue.route_version v USING(route_id) WHERE r.territory_id=%s
-         ORDER BY r.route_id,v.version DESC""",
-            (TERRITORY,),
+         JOIN catalogue.route_version v USING(route_id) WHERE r.territory_id=%s"""
+            + route_filter
+            + " ORDER BY r.route_id,v.version DESC",
+            parameters,
         )
         return cur.fetchall()
+
+
+def coverage_counts(conn) -> dict[tuple[str, str], dict[str, int]]:
+    """Coverage needs counts, never geometry, segment snapshots or rule bodies."""
+    rows = conn.execute(
+        """SELECT r.start_id,a.character_id,count(*),
+          count(*) FILTER(WHERE a.result='compatible' AND a.review_status='approved')
+        FROM catalogue.validated_route r
+        JOIN LATERAL(SELECT version FROM catalogue.route_version v
+          WHERE v.route_id=r.route_id ORDER BY version DESC LIMIT 1) v ON true
+        JOIN catalogue.route_assessment a ON a.route_id=r.route_id AND a.version=v.version
+        WHERE r.territory_id=%s AND a.is_current GROUP BY r.start_id,a.character_id""",
+        (TERRITORY,),
+    ).fetchall()
+    return {
+        (start, character): {"candidates": count, "approved": approved}
+        for start, character, count, approved in rows
+    }
+
+
+def candidate_ids(
+    conn,
+    *,
+    start: str | None,
+    character: str | None,
+    queue: str | None,
+    offset: int,
+    limit: int,
+) -> list[str]:
+    """Filter and page the current assessments before hydrating route documents."""
+    filters = ["r.territory_id=%s"]
+    parameters = [TERRITORY]
+    if start:
+        filters.append("r.start_id=%s")
+        parameters.append(start)
+    if character or queue:
+        assessment_filters = [
+            "a.route_id=r.route_id",
+            "a.version=v.version",
+            "a.is_current",
+        ]
+        if character:
+            assessment_filters.append("a.character_id=%s")
+            parameters.append(character)
+        if queue:
+            column = (
+                "a.result"
+                if queue in ("compatible", "incompatible", "evidence_needed")
+                else "a.review_status"
+            )
+            assessment_filters.append(column + "=%s")
+            parameters.append(queue)
+        filters.append(
+            "EXISTS(SELECT 1 FROM catalogue.route_assessment a WHERE "
+            + " AND ".join(assessment_filters)
+            + ")"
+        )
+    parameters.extend([limit, offset])
+    rows = conn.execute(
+        """SELECT r.route_id FROM catalogue.validated_route r
+        JOIN LATERAL(SELECT version FROM catalogue.route_version v
+          WHERE v.route_id=r.route_id ORDER BY version DESC LIMIT 1) v ON true
+        WHERE """ + " AND ".join(filters) + " ORDER BY r.route_id LIMIT %s OFFSET %s",
+        parameters,
+    ).fetchall()
+    return [row[0] for row in rows]
 
 
 def import_decisions(conn, payload: dict, registry: dict) -> int:

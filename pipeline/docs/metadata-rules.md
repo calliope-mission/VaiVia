@@ -656,3 +656,8 @@ connection-local temporary tables. Costs retain the original multiplication orde
 and prohibited directions remain negative. Repeated recipes reuse measurements
 only while the reviewed network and segment-evidence fingerprint remain current.
 These caches change neither candidate parameters nor eligibility rules.
+
+Review coverage reads compact current-assessment counts. Candidate listing filters
+and pages stable route IDs before loading geometry, segment snapshots and rule
+evidence; a default page contains at most 20 routes. All selection values remain
+bound parameters, and review decisions still bind the exact version/hash.
