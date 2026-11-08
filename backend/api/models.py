@@ -38,6 +38,8 @@ Season = Literal["spring", "summer", "autumn", "winter"]
 # trail-search templates never filter on. Kept separate so trail_search's
 # vocabulary — and the graph indexes behind it — do not silently widen.
 PoiKind = Literal[
+    "restaurant",
+    "cafe",
     "lake",
     "hut",
     "campsite",

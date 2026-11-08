@@ -170,3 +170,8 @@ route.
 
 Photos, comments and likes attach to a route document by `id`. That design is
 `docs/social-layer.md`; nothing is built yet.
+
+
+## Validated catalogue documents (3.0)
+
+Parco catalogue mode adds a separate `pipeline/schemas/catalogue-route-document.schema.json` contract. Its `pc1-` identity binds territory, reviewed start, character and canonical geometry. PostGIS stores content versions, approvals and immutable release membership. The existing 2.1 pack contract stays supported. See [local catalogue operation](parco-dei-colli.md) for review and sync gates.

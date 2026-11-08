@@ -638,3 +638,8 @@ p95 0.66, then a thin tail to 0.92 of unnamed town walks. The default cap
 is **0.8** — "more than four fifths of the walk inside fabric is a town
 walk, not an outing" — pruning that tail and nothing else, with rejects
 printed per reason. sql/v2/0008 carries the measurement beside the column.
+
+
+## Parco validated catalogue
+
+`catalogue.build` adds the reviewed source/start/network and route-version/release stages without changing the pack exporter. Polygon normalization records findings and before/after fixes. Native DTM nodata remains unknown. Geometry IDs exclude sampling points and run IDs; content hashes include metrics, source/evidence and character/time configuration. Only exact current reviews can approve; known hard failures cannot be waived. See [catalogue operation](../../docs/parco-dei-colli.md).

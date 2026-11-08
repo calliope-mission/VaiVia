@@ -1,0 +1,34 @@
+# Standalone stack: never combine with the production compose files.
+name: vaivia-parco
+services:
+  postgis:
+    image: pgrouting/pgrouting:17-3.5-3.8
+    container_name: vaivia-parco-postgis
+    ports: ["127.0.0.1:55433:5432"]
+    environment:
+      POSTGRES_DB: vaivia_parco
+      POSTGRES_USER: vaivia_parco
+      POSTGRES_PASSWORD: ${PARCO_POSTGIS_PASSWORD:?set PARCO_POSTGIS_PASSWORD}
+    volumes: [parco_postgis:/var/lib/postgresql/data]
+    networks: [parco]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U vaivia_parco -d vaivia_parco"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  neo4j:
+    image: neo4j:5.26.29-community@sha256:d9dd3dc7d1c78fa959191ff02dbdcbefadceaf83eee23428fb92a58cac8ad3fe
+    container_name: vaivia-parco-neo4j
+    ports: ["127.0.0.1:53105:7474", "127.0.0.1:53106:7687"]
+    environment:
+      NEO4J_AUTH: neo4j/${PARCO_NEO4J_PASSWORD:?set PARCO_NEO4J_PASSWORD}
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    volumes: [parco_neo4j:/data]
+    networks: [parco]
+networks:
+  parco:
+volumes:
+  parco_postgis:
+  parco_neo4j:

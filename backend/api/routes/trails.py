@@ -6,7 +6,7 @@ no Cypher is built from user input here or anywhere downstream.
 
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from api.deps import DbDep, EmbedderDep, StoreDep, UserDep
 from api.models import (
@@ -27,7 +27,15 @@ from graph.trails import embedded_trail_count, search_params
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/trails", tags=["trails"])
+
+def legacy_trails_only() -> None:
+    if get_settings().route_mode == "catalogue":
+        raise HTTPException(404, "Use chat to match approved catalogue routes")
+
+
+router = APIRouter(
+    prefix="/trails", tags=["trails"], dependencies=[Depends(legacy_trails_only)]
+)
 
 
 @router.post("/search", response_model=TrailSearchResponse)

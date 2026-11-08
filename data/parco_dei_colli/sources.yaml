@@ -1,0 +1,172 @@
+schema_version: 1
+territory: parco_dei_colli
+sources:
+- id: osm
+  kind: pbf
+  licence: ODbL-1.0
+  metadata_url: https://download.geofabrik.de/europe/italy/nord-ovest.html
+  update_cadence: daily
+  attribution: OpenStreetMap contributors
+  adoption: adopted
+  path: generated/inputs/nord-ovest-latest.osm.pbf
+  sha256: 872d21dfc15b4c9e630a86a9228998977069e2bd0268f2227f5c7278e3973295
+  edition: existing cache; file timestamp 2026-08-19T13:39:31.347939+00:00
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: true
+  download_url: https://download.geofabrik.de/europe/italy/nord-ovest-latest.osm.pbf
+- id: official_boundary
+  kind: boundary
+  licence: CC-BY-4.0
+  metadata_url: https://www.geoportale.regione.lombardia.it/en/metadati?_detailSheetMetadata_WAR_gptmetadataportlet_identifier=r_lombar%3A58967d8c-1bb8-4802-bfed-b004776ce894&p_p_id=detailSheetMetadata_WAR_gptmetadataportlet
+  update_cadence: irregular
+  attribution: Regione Lombardia
+  adoption: adopted
+  path: generated/inputs/official_boundary.geojson
+  sha256: 9c79a691aa776ac50bcb9faff27af72b7d1970c65187d1b5e74d5a53520ad163
+  edition: publisher snapshot 2026-11-03
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: true
+  download_url: https://www.cartografia.servizirl.it/arcgis2/rest/services/ambiente/AreeProtette/MapServer/9
+- id: osm_boundary
+  kind: comparison_boundary
+  licence: ODbL-1.0
+  metadata_url: https://www.openstreetmap.org
+  update_cadence: daily
+  attribution: OpenStreetMap contributors
+  adoption: adopted
+  path: generated/inputs/osm_boundary.geojson
+  sha256: b2e7de028780333e37048c4c5e5713369c140ae4ca53c905a46f071d98b2a0d5
+  edition: OSM API snapshot 2026-11-03
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: true
+  download_url: https://www.openstreetmap.org/relation/13854526
+- id: rel
+  kind: official_trail
+  licence: CC-BY-4.0
+  metadata_url: https://www.geoportale.regione.lombardia.it/en/metadati?_detailSheetMetadata_WAR_gptmetadataportlet_identifier=r_lombar%3Aa8032344-010a-4033-b4b4-5b71b65b0708&p_p_id=detailSheetMetadata_WAR_gptmetadataportlet
+  update_cadence: irregular
+  attribution: Regione Lombardia
+  adoption: adopted
+  path: generated/inputs/rel.geojson
+  sha256: e165807cfb624752340457f3798a49a78bae3b2cec4383583f64a8b6ce7a4756
+  edition: REL September 2026 publisher archive
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: false
+  download_url: https://www.cartografia.servizirl.it/download/sentieri_rel.zip
+- id: dusaf
+  kind: landcover
+  licence: CC-BY-4.0
+  metadata_url: https://www.geoportale.regione.lombardia.it/en/metadati?_detailSheetMetadata_WAR_gptmetadataportlet_identifier=r_lombar%3A7cd05e9f-b693-4d7e-a8de-71b40b45f54e&p_p_id=detailSheetMetadata_WAR_gptmetadataportlet
+  update_cadence: edition
+  attribution: Regione Lombardia / ERSAF
+  adoption: adopted
+  path: generated/inputs/dusaf.geojson
+  sha256: 58765f0edce2eca0d1684bbb8e707e73be10071aabc8bde46b04e2d17852f227
+  edition: DUSAF 7, 2021
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: false
+  download_url: https://www.cartografia.servizirl.it/arcgis1/rest/services/territorio/dusaf7/MapServer/1
+- id: forest
+  kind: forest
+  licence: CC-BY-4.0
+  metadata_url: https://www.geoportale.regione.lombardia.it/en/metadati?_detailSheetMetadata_WAR_gptmetadataportlet_identifier=r_lombar%3A7ceabf1c-28b2-4c0b-b4ba-4be3d17afa33&p_p_id=detailSheetMetadata_WAR_gptmetadataportlet
+  update_cadence: irregular
+  attribution: Regione Lombardia / ERSAF
+  adoption: adopted
+  path: generated/inputs/forest.geojson
+  sha256: 5cc307dab908af6812f203bc7a9edc29336347edb7afab1b571d1ef73b5129a5
+  edition: publisher snapshot 2026-11-03
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: false
+  download_url: https://www.cartografia.servizirl.it/arcgis2/rest/services/agricoltura/carta_forestale/MapServer
+- id: dtm
+  kind: dtm
+  licence: CC-BY-4.0
+  metadata_url: https://www.geoportale.regione.lombardia.it/en/metadati?_detailSheetMetadata_WAR_gptmetadataportlet_identifier=r_lombar%3Adfc98d60-5f02-4a2b-8113-5ad24cc53a9c&p_p_id=detailSheetMetadata_WAR_gptmetadataportlet
+  update_cadence: edition
+  attribution: Regione Lombardia
+  adoption: adopted
+  path: generated/inputs/parco_dtm5.tif
+  sha256: 6a53dc2a4977c78dbb2a89e768202f14431a6621673ffe17e8ab5bd65843d10c
+  edition: Regional DTM 2015; publisher archive modified 2025-02-27
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: Territorial crop of regional 5 m DTM 2015
+  required: true
+  resolution_m: 5
+  download_url: https://www.cartografia.servizirl.it/download/DTM5_RL.zip
+- id: trenord
+  kind: gtfs
+  licence: CC-BY-4.0
+  metadata_url: https://www.dati.lombardia.it/api/views/3z4k-mxz9.json
+  update_cadence: timetable
+  attribution: Trenord / Regione Lombardia
+  adoption: adopted
+  path: generated/inputs/trenord_gtfs.zip
+  sha256: b4296f145b42ccb35c26085470ff4b3fd5dffe533251c0aab312312a73820ad6
+  edition: existing cache; file timestamp 2026-08-19T13:51:39.040603+00:00
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  coverage: not measured
+  required: false
+  download_url: https://www.dati.lombardia.it/api/views/3z4k-mxz9.json
+- id: bergamo_bus
+  kind: gtfs
+  licence: null
+  metadata_url: https://www.agenziatplbergamo.it/
+  update_cadence: timetable
+  attribution: ATB / TEB / basin operators
+  adoption: terms_unverified
+  path: null
+  sha256: null
+  edition: null
+  retrieved_at: null
+  coverage: not measured
+  required: false
+- id: cai_bergamo
+  kind: official_trail
+  licence: null
+  metadata_url: https://www.caibergamo.it/geoportale
+  update_cadence: irregular
+  attribution: CAI Bergamo
+  adoption: terms_unverified
+  path: null
+  sha256: null
+  edition: null
+  retrieved_at: null
+  coverage: not measured
+  required: false
+- id: infomont
+  kind: official_trail
+  licence: ODbL-1.0
+  metadata_url: https://www.cai.it/sentieri-e-rifugi/infomont/
+  update_cadence: irregular
+  attribution: CAI / OpenStreetMap contributors
+  adoption: export_unverified
+  path: null
+  sha256: null
+  edition: null
+  retrieved_at: null
+  coverage: not measured
+  required: false
+- id: glo30
+  kind: dem_comparison
+  licence: Copernicus-DEM-open
+  metadata_url: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM
+  update_cadence: edition
+  attribution: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
+    provided under COPERNICUS by the European Union and ESA; produced using Copernicus
+    DEM
+  adoption: adopted
+  required: false
+  coverage: N45 E009, 30 m surface-model fallback
+  resolution_m: 30
+  path: generated/inputs/glo30_N45_E009.tif
+  sha256: fb357e36d4f0ebea0c96cec7793c686506bb6aaeb34b92d464b46f05889f824d
+  retrieved_at: '2026-11-03T22:01:06.521970+00:00'
+  edition: GLO-30 N45 E009 cached tile
+  download_url: https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM

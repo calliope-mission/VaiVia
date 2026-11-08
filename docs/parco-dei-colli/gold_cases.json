@@ -1,0 +1,1207 @@
+{
+  "_note": "Gold cases for VaiVia ontology v0.2, run against fixture.json (hypothetical data). Expected values were written by hand from the v0.2 rules before the evaluator ran. 'strict' and 'near_misses' compare as sets; 'cards' compares in order.",
+  "cases": [
+    {
+      "id": "G01",
+      "covers": [
+        "baseline",
+        "distinct cards",
+        "closed",
+        "revoked"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "ok",
+        "strict": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16"
+        ],
+        "cards": [
+          "fx-r02",
+          "fx-r16"
+        ]
+      },
+      "why": "r03 is closed, r04 revoked. r01 overlaps r16 by 75%, above the 60% card limit, so it is not shown as a third card."
+    },
+    {
+      "id": "G02",
+      "covers": [
+        "Q2",
+        "missing data",
+        "few"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse ... absolutely 0% asphalt",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "asphalt",
+            "attribute": "possible_asphalt_share",
+            "scope": "every_leg",
+            "op": "<=",
+            "value": 0,
+            "origin": "turn:2"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r16"
+        ],
+        "near_misses": [
+          "fx-r01",
+          "fx-r02"
+        ]
+      },
+      "why": "r01 has 7.7% asphalt (fail). r02 is 90% untagged, above the 20% coverage floor, so 0% cannot be shown (unknown), not a match."
+    },
+    {
+      "id": "G03",
+      "covers": [
+        "Q1",
+        "Q25",
+        "near-miss keeps user caps"
+      ],
+      "request": "A walk with a 5-year-old from Città Alta, under 2 km",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "citta_alta",
+        "conditions": [
+          {
+            "id": "dist",
+            "attribute": "distance_m",
+            "scope": "whole",
+            "op": "<=",
+            "value": 2000,
+            "kind": "cap",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "relaxed",
+        "strict": [],
+        "near_misses": [
+          "fx-r05",
+          "fx-r06"
+        ]
+      },
+      "why": "r05 fits 2 km but its 41 child-min is under the family band; r06 fits families but is 2.7 km. r07 fails three things and is not offered."
+    },
+    {
+      "id": "G04",
+      "covers": [
+        "Q6",
+        "cap without margin",
+        "named target not relaxable"
+      ],
+      "request": "Reach Canto Alto and be back in two hours",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "conditions": [
+          {
+            "id": "peak",
+            "attribute": "visits_poi",
+            "poi_id": "poi-canto-alto",
+            "scope": "any_leg",
+            "relaxable": false,
+            "origin": "turn:1"
+          },
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "whole",
+            "op": "<=",
+            "value": 120,
+            "kind": "cap",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r09"
+        ],
+        "near_misses": [
+          "fx-r08"
+        ]
+      },
+      "why": "r08 takes 129 min. r10 passes 250 m from Canto Alto without visiting it; the named peak is not relaxable."
+    },
+    {
+      "id": "G05",
+      "covers": [
+        "baseline",
+        "D1 target margin"
+      ],
+      "request": "A 2-hour hike to a peak from Maresana",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "start_label": "maresana",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              90,
+              150
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r08",
+          "fx-r09"
+        ],
+        "cards": [
+          "fx-r09",
+          "fx-r08"
+        ],
+        "near_misses": []
+      },
+      "why": "Window 90-150 intersected with summit_2h 105-135; centre 120. r09 (112) is closer than r08 (129). r10 starts at Via Maresana."
+    },
+    {
+      "id": "G06",
+      "covers": [
+        "Q7",
+        "aggregate by peak"
+      ],
+      "request": "Which peaks can I visit from Maresana within two hours including return?",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "start_label": "maresana",
+        "group_by": "visited_peaks",
+        "conditions": [
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "whole",
+            "op": "<=",
+            "value": 120,
+            "kind": "cap",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r09"
+        ],
+        "groups": {
+          "poi-canto-alto": [
+            "fx-r09"
+          ]
+        },
+        "near_misses": [
+          "fx-r08"
+        ]
+      }
+    },
+    {
+      "id": "G07",
+      "covers": [
+        "baseline",
+        "Maresana vs Via Maresana"
+      ],
+      "request": "A 2-hour hike to a peak from Via Maresana",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "start_label": "via_maresana",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              90,
+              150
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r10"
+        ]
+      }
+    },
+    {
+      "id": "G08",
+      "covers": [
+        "Q15"
+      ],
+      "request": "A 2-hour hike to a peak from Maresana, only using official trail 533",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "start_label": "maresana",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              90,
+              150
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "trail",
+            "attribute": "uses_trail",
+            "value": "533",
+            "origin": "turn:2"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r08"
+        ],
+        "near_misses": [
+          "fx-r09"
+        ]
+      }
+    },
+    {
+      "id": "G09",
+      "covers": [
+        "Q11",
+        "AND"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse passing a playground and a fountain, not just either one",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "pg",
+            "attribute": "visits_type",
+            "poi_type": "Playground",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "water",
+            "attribute": "visits_type",
+            "poi_type": "DrinkingWater",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r01"
+        ],
+        "near_misses": [
+          "fx-r02",
+          "fx-r16"
+        ]
+      },
+      "why": "Closed r03 also has a fountain but is excluded by the shared filter."
+    },
+    {
+      "id": "G10",
+      "covers": [
+        "Q12",
+        "order"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse: the playground before the viewpoint",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "pg",
+            "attribute": "visits_type",
+            "poi_type": "Playground",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "vp",
+            "attribute": "visits_type",
+            "poi_type": "Viewpoint",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "order",
+            "attribute": "visits_order",
+            "first": "Playground",
+            "then": "Viewpoint",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r01",
+          "fx-r02"
+        ],
+        "near_misses": []
+      },
+      "why": "r02 is out-and-back: the first playground pass (300 m) precedes the viewpoint (1000 m)."
+    },
+    {
+      "id": "G11",
+      "covers": [
+        "Q12",
+        "order across legs"
+      ],
+      "request": "A nature walk to a restaurant from Valverde with a fountain before a playground",
+      "type": "find",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "start_label": "valverde",
+        "conditions": [
+          {
+            "id": "water",
+            "attribute": "visits_type",
+            "poi_type": "DrinkingWater",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "pg",
+            "attribute": "visits_type",
+            "poi_type": "Playground",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "order",
+            "attribute": "visits_order",
+            "first": "DrinkingWater",
+            "then": "Playground",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r11"
+        ]
+      },
+      "why": "Fountain on the outbound leg (1000 m), playground on the return leg (800 m into it, 3200 m along the itinerary). A same-leg check would miss it."
+    },
+    {
+      "id": "G11b",
+      "covers": [
+        "Q12",
+        "order across legs"
+      ],
+      "request": "A nature walk to a restaurant from Valverde with a playground before a fountain",
+      "type": "find",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "start_label": "valverde",
+        "conditions": [
+          {
+            "id": "pg",
+            "attribute": "visits_type",
+            "poi_type": "Playground",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "water",
+            "attribute": "visits_type",
+            "poi_type": "DrinkingWater",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "order",
+            "attribute": "visits_order",
+            "first": "Playground",
+            "then": "DrinkingWater",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "relaxed",
+        "strict": [],
+        "near_misses": [
+          "fx-r11"
+        ]
+      }
+    },
+    {
+      "id": "G12",
+      "covers": [
+        "Q8",
+        "chain A turn 1",
+        "outbound cap"
+      ],
+      "request": "A walk to a trattoria from Valverde, within 45 minutes",
+      "type": "find",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "start_label": "valverde",
+        "conditions": [
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "outbound",
+            "op": "<=",
+            "value": 45,
+            "kind": "cap",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r12",
+          "fx-r13"
+        ],
+        "near_misses": [
+          "fx-r11"
+        ]
+      },
+      "why": "'Trattoria' is treated as any food venue (open question). r11's outbound takes 52 min."
+    },
+    {
+      "id": "G13",
+      "covers": [
+        "Q2",
+        "chain A turn 2",
+        "every leg",
+        "carry-over"
+      ],
+      "request": "... Absolutely 0% asphalt.",
+      "type": "find",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "start_label": "valverde",
+        "conditions": [
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "outbound",
+            "op": "<=",
+            "value": 45,
+            "kind": "cap",
+            "origin": "turn:1"
+          },
+          {
+            "id": "asphalt",
+            "attribute": "possible_asphalt_share",
+            "scope": "every_leg",
+            "op": "<=",
+            "value": 0,
+            "origin": "turn:2"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r12"
+        ],
+        "near_misses": [
+          "fx-r13"
+        ]
+      },
+      "why": "r12's return has 100 m of cobbles: that is paving, not asphalt. r13 has 10% asphalt outbound. r11 fails the cap and asphalt (two differences)."
+    },
+    {
+      "id": "G14",
+      "covers": [
+        "Q3",
+        "paving vs asphalt",
+        "every leg"
+      ],
+      "request": "A nature walk to a restaurant from Valverde, no paved paths including concrete or cobbles",
+      "type": "find",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "start_label": "valverde",
+        "conditions": [
+          {
+            "id": "paving",
+            "attribute": "paved_share",
+            "scope": "every_leg",
+            "op": "<=",
+            "value": 0,
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "relaxed",
+        "strict": [],
+        "near_misses": [
+          "fx-r11",
+          "fx-r12",
+          "fx-r13"
+        ]
+      },
+      "why": "r12 fails only on its return leg (cobbles)."
+    },
+    {
+      "id": "G15",
+      "covers": [
+        "Q9"
+      ],
+      "request": "Does the second route end at the restaurant or just pass nearby?",
+      "type": "fact",
+      "operation": "leg_end_vs_venue",
+      "params": {
+        "route": "fx-r11",
+        "venue": "poi-venue-b"
+      },
+      "expect": {
+        "ends_at_venue": false,
+        "passes_near_straight_m": 60,
+        "reachability": "unknown"
+      }
+    },
+    {
+      "id": "G15b",
+      "covers": [
+        "Q9"
+      ],
+      "request": "Does this route end at Trattoria Fixture B?",
+      "type": "fact",
+      "operation": "leg_end_vs_venue",
+      "params": {
+        "route": "fx-r12",
+        "venue": "poi-venue-b"
+      },
+      "expect": {
+        "ends_at_venue": true,
+        "network_to_entrance_m": 15
+      }
+    },
+    {
+      "id": "G16",
+      "covers": [
+        "Q10",
+        "unknown hours"
+      ],
+      "request": "Is that venue open on Sunday?",
+      "type": "fact",
+      "operation": "venue_hours",
+      "params": {
+        "venue": "poi-venue-b"
+      },
+      "expect": {
+        "answer": "Opening hours unknown — check before you go"
+      }
+    },
+    {
+      "id": "G16b",
+      "covers": [
+        "Q10",
+        "sourced hours"
+      ],
+      "request": "Is Trattoria Fixture A open on Sunday?",
+      "type": "fact",
+      "operation": "venue_hours",
+      "params": {
+        "venue": "poi-venue-a"
+      },
+      "expect": {
+        "answer": "Mapped hours (osm, 2026-09-01): We-Su 12:00-15:00. Not a guarantee — check before you go"
+      }
+    },
+    {
+      "id": "G17",
+      "covers": [
+        "Q19",
+        "pending relocation"
+      ],
+      "request": "A nature walk to a restaurant from Alzano",
+      "type": "find",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "start_label": "alzano_lombardo",
+        "conditions": []
+      },
+      "expect": {
+        "outcome": "start_awaiting_review",
+        "pending_starts": [
+          "sp-ranica-san-rocco"
+        ]
+      }
+    },
+    {
+      "id": "G18",
+      "covers": [
+        "Q21",
+        "closed labelled in facts"
+      ],
+      "request": "Click fountain F1: which approved routes visit this?",
+      "type": "fact",
+      "operation": "poi_routes",
+      "params": {
+        "poi": "poi-f1"
+      },
+      "expect": {
+        "visiting": [
+          "fx-r01",
+          "fx-r03",
+          "fx-r16"
+        ],
+        "closed": [
+          "fx-r03"
+        ],
+        "passing_near": []
+      }
+    },
+    {
+      "id": "G18b",
+      "covers": [
+        "Q21",
+        "visits vs passes near"
+      ],
+      "request": "Click Canto Alto: which approved routes visit this?",
+      "type": "fact",
+      "operation": "poi_routes",
+      "params": {
+        "poi": "poi-canto-alto"
+      },
+      "expect": {
+        "visiting": [
+          "fx-r08",
+          "fx-r09"
+        ],
+        "closed": [],
+        "passing_near": [
+          "fx-r10"
+        ]
+      }
+    },
+    {
+      "id": "G19",
+      "covers": [
+        "X1",
+        "parking strict pass"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse with parking at the start",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "parking",
+            "attribute": "start_parking",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "ok",
+        "strict": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16"
+        ],
+        "cards": [
+          "fx-r02",
+          "fx-r16"
+        ]
+      }
+    },
+    {
+      "id": "G19b",
+      "covers": [
+        "X1",
+        "parking access unknown"
+      ],
+      "request": "A 2-hour hike to a peak from Maresana with parking at the start",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "start_label": "maresana",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "adult",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              90,
+              150
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "parking",
+            "attribute": "start_parking",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "relaxed",
+        "strict": [],
+        "near_misses": [
+          "fx-r08",
+          "fx-r09"
+        ]
+      },
+      "why": "Parking P2 is mapped 90 m away, but its access and walking route are not verified."
+    },
+    {
+      "id": "G19c",
+      "covers": [
+        "X1",
+        "private parking"
+      ],
+      "request": "A walk with kids from Città Alta with parking at the start",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "citta_alta",
+        "conditions": [
+          {
+            "id": "parking",
+            "attribute": "start_parking",
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "relaxed",
+        "strict": [],
+        "near_misses": [
+          "fx-r06"
+        ]
+      }
+    },
+    {
+      "id": "G20",
+      "covers": [
+        "Q20"
+      ],
+      "request": "Which starts can I reach by bus?",
+      "type": "fact",
+      "operation": "starts_near_transit",
+      "params": {},
+      "expect": {
+        "starts": [
+          {
+            "start": "sp-valtesse",
+            "stop": "poi-stop-s1",
+            "straight_m": 150,
+            "walk_network_m": 200
+          }
+        ],
+        "claim": "mapped stop only; no service or timetable"
+      }
+    },
+    {
+      "id": "G21",
+      "covers": [
+        "baseline",
+        "unknown is not compatible"
+      ],
+      "request": "A 1-hour bike ride from Paladina",
+      "type": "find",
+      "spec": {
+        "character_id": "bike_1h",
+        "start_label": "paladina",
+        "conditions": []
+      },
+      "expect": {
+        "outcome": "no_match",
+        "strict": [],
+        "near_misses": [],
+        "reason": "character_unknown:bike_1h.time_band"
+      },
+      "why": "No bicycle time model exists yet, so bike_1h can never pass. The answer must say so, not 'no routes'."
+    },
+    {
+      "id": "G22",
+      "covers": [
+        "X3",
+        "ranking"
+      ],
+      "request": "What's the easiest way up Canto Alto?",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "preference": "easiest",
+        "conditions": [
+          {
+            "id": "peak",
+            "attribute": "visits_poi",
+            "poi_id": "poi-canto-alto",
+            "scope": "any_leg",
+            "relaxable": false,
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r08",
+          "fx-r09"
+        ],
+        "cards": [
+          "fx-r09",
+          "fx-r08"
+        ]
+      },
+      "why": "r09's hardest section is T1, r08's is T2."
+    },
+    {
+      "id": "G23",
+      "covers": [
+        "Q16",
+        "Q17"
+      ],
+      "request": "Was this route created for families, or does it also fit families?",
+      "type": "fact",
+      "operation": "route_characters",
+      "params": {
+        "route": "fx-r09"
+      },
+      "expect": {
+        "created_for": "summit_2h",
+        "passes": [
+          "summit_2h"
+        ],
+        "family_1h_failing_rules": [
+          "family_1h.gradient_ceiling",
+          "family_1h.max_ascent",
+          "family_1h.max_distance",
+          "family_1h.time_band"
+        ]
+      },
+      "why": "r09 fails four family rules, including the steepest gradient (18% over the 15% placeholder ceiling)."
+    },
+    {
+      "id": "G24",
+      "covers": [
+        "OR"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse with a fountain or a playground",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "either",
+            "any": [
+              {
+                "attribute": "visits_type",
+                "poi_type": "DrinkingWater",
+                "scope": "any_leg"
+              },
+              {
+                "attribute": "visits_type",
+                "poi_type": "Playground",
+                "scope": "any_leg"
+              }
+            ],
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "ok",
+        "strict": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16"
+        ]
+      }
+    },
+    {
+      "id": "G25",
+      "covers": [
+        "NOT"
+      ],
+      "request": "A 1-hour walk with kids from Valtesse with a fountain, but not past the viewpoint",
+      "type": "find",
+      "spec": {
+        "character_id": "family_1h",
+        "start_label": "valtesse",
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "pace": "child",
+            "scope": "whole",
+            "op": "between",
+            "value": [
+              45,
+              75
+            ],
+            "kind": "target",
+            "origin": "turn:1"
+          },
+          {
+            "id": "water",
+            "attribute": "visits_type",
+            "poi_type": "DrinkingWater",
+            "scope": "any_leg",
+            "origin": "turn:1"
+          },
+          {
+            "id": "no_vp",
+            "not": {
+              "attribute": "visits_type",
+              "poi_type": "Viewpoint",
+              "scope": "any_leg"
+            },
+            "origin": "turn:1"
+          }
+        ]
+      },
+      "expect": {
+        "outcome": "few",
+        "strict": [
+          "fx-r16"
+        ],
+        "near_misses": [
+          "fx-r01"
+        ]
+      }
+    },
+    {
+      "id": "G26",
+      "covers": [
+        "multiple demands as alternatives"
+      ],
+      "request": "A family walk or a bike ride from Valtesse",
+      "type": "alternatives",
+      "specs": [
+        {
+          "character_id": "family_1h",
+          "start_label": "valtesse",
+          "conditions": [
+            {
+              "id": "time",
+              "attribute": "est_min",
+              "pace": "child",
+              "scope": "whole",
+              "op": "between",
+              "value": [
+                45,
+                75
+              ],
+              "kind": "target",
+              "origin": "turn:1"
+            }
+          ]
+        },
+        {
+          "character_id": "bike_1h",
+          "start_label": "valtesse",
+          "conditions": []
+        }
+      ],
+      "expect": {
+        "groups": [
+          {
+            "outcome": "ok",
+            "strict": [
+              "fx-r01",
+              "fx-r02",
+              "fx-r16"
+            ]
+          },
+          {
+            "outcome": "no_match",
+            "strict": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "G27",
+      "covers": [
+        "Q27",
+        "unsupported suitability"
+      ],
+      "request": "A stroller-friendly outing",
+      "type": "unsupported",
+      "expect": {
+        "outcome": "unsupported"
+      }
+    },
+    {
+      "id": "G28",
+      "covers": [
+        "out of territory"
+      ],
+      "request": "A 2-hour hike to a peak from Lecco",
+      "type": "find",
+      "spec": {
+        "character_id": "summit_2h",
+        "start_label": "lecco",
+        "conditions": []
+      },
+      "expect": {
+        "outcome": "unknown_start"
+      }
+    },
+    {
+      "id": "G29",
+      "covers": [
+        "search_names",
+        "Q19"
+      ],
+      "type": "resolve",
+      "queries": {
+        "Citta Alta": [
+          "start_label:citta_alta"
+        ],
+        "Alzano": [
+          "municipality:alzano_lombardo",
+          "start_label:alzano_lombardo"
+        ],
+        "Ranica": [
+          "municipality:ranica"
+        ],
+        "sentiero 533": [
+          "trail:tr-533"
+        ],
+        "533": [
+          "trail:tr-533"
+        ],
+        "canto alto": [
+          "poi:poi-canto-alto"
+        ],
+        "Maresana": [
+          "start_label:maresana"
+        ]
+      }
+    }
+  ]
+}

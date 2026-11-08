@@ -1,0 +1,488 @@
+network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+review_status: needs_review
+starts:
+- start_id: monterosso
+  request:
+    name: End of Via Bassani
+    source: osm:w165808729
+    point: &id001
+    - 9.6636096
+    - 45.7252057
+    place: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+  options:
+  - proposal_id: monterosso:12697
+    start_id: monterosso
+    access_name: End of Via Bassani · western end
+    coordinates:
+    - 9.6636096
+    - 45.7252057
+    network_vertex: 12697
+    component_id: 1
+    landmark_reference_coordinates: *id001
+    landmark_distance_m: 0.0
+    source: osm:w165808729
+    municipality_name: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n1997292222
+      name: Via Papa Giovanni XXIII
+      coordinates:
+      - 9.6587801
+      - 45.7220912
+      straight_line_m: 511.05845159
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: d48b97ce48e9af10e159dd90e755d523837a717dc2997ff95253f787669349b1
+  - proposal_id: monterosso:10554
+    start_id: monterosso
+    access_name: End of Via Bassani · western end
+    coordinates:
+    - 9.6635249
+    - 45.7252352
+    network_vertex: 10554
+    component_id: 1
+    landmark_reference_coordinates: *id001
+    landmark_distance_m: 7.36378868
+    source: osm:w165808729
+    municipality_name: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n1997292222
+      name: Via Papa Giovanni XXIII
+      coordinates:
+      - 9.6587801
+      - 45.7220912
+      straight_line_m: 508.47502961
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 4143199cf1add51920904c8d6b82a611ee5021a74ada96db42943a7cc3447622
+  - proposal_id: monterosso:8624
+    start_id: monterosso
+    access_name: End of Via Bassani · western end
+    coordinates:
+    - 9.6626854
+    - 45.7250664
+    network_vertex: 8624
+    component_id: 1
+    landmark_reference_coordinates: *id001
+    landmark_distance_m: 73.59232361
+    source: osm:w165808729
+    municipality_name: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n1997292222
+      name: Via Papa Giovanni XXIII
+      coordinates:
+      - 9.6587801
+      - 45.7220912
+      straight_line_m: 449.19761128
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: b821f867bdf82b46a2ebe0a5e233437cda4bc2b97233e6e080a67edde944571f
+  - proposal_id: monterosso:6943
+    start_id: monterosso
+    access_name: End of Via Bassani · northeast branch
+    coordinates:
+    - 9.6677172
+    - 45.7242273
+    network_vertex: 6943
+    component_id: 1
+    landmark_reference_coordinates:
+    - 9.6677172
+    - 45.7242273
+    landmark_distance_m: 0.0
+    source: osm:w165808729
+    municipality_name: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n621487654
+      name: San Colombano
+      coordinates:
+      - 9.6713023
+      - 45.7188546
+      straight_line_m: 659.15931918
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 4be2109f72923e12a66ef041744d1dad236160d46e3ba1ea2bde9277da582f5c
+  - proposal_id: monterosso:6942
+    start_id: monterosso
+    access_name: End of Via Bassani · northeast branch
+    coordinates:
+    - 9.6676676
+    - 45.7235709
+    network_vertex: 6942
+    component_id: 1
+    landmark_reference_coordinates:
+    - 9.6677172
+    - 45.7242273
+    landmark_distance_m: 73.05829229
+    source: osm:w165808729
+    municipality_name: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n621487654
+      name: San Colombano
+      coordinates:
+      - 9.6713023
+      - 45.7188546
+      straight_line_m: 595.69526607
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 28a147d1c289f5fd102fe2e48277938364326af665b9557e9cb7a956ccc3e708
+  - proposal_id: monterosso:11969
+    start_id: monterosso
+    access_name: End of Via Bassani · northeast branch
+    coordinates:
+    - 9.6681741
+    - 45.7248218
+    network_vertex: 11969
+    component_id: 1
+    landmark_reference_coordinates:
+    - 9.6677172
+    - 45.7242273
+    landmark_distance_m: 75.0411199
+    source: osm:w165808729
+    municipality_name: Bergamo
+    note: Western end of the connected Via Bassani street chain; also inspect its
+      shorter northeast branch.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n621487654
+      name: San Colombano
+      coordinates:
+      - 9.6713023
+      - 45.7188546
+      straight_line_m: 706.52780287
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 6a4959e1b9837fa5bb312777d1b5a511f23fe320132f509816f292f9bd457a66
+- start_id: sorisole
+  request:
+    name: Chiesa prepositurale di Sorisole forecourt
+    source: osm:w316080586
+    point: &id002
+    - 9.6622515
+    - 45.74552
+    place: Sorisole
+    note: OSM names this building Chiesa; confirm the requested church and forecourt
+      access.
+  options:
+  - proposal_id: sorisole:19394
+    start_id: sorisole
+    access_name: Chiesa prepositurale di Sorisole forecourt
+    coordinates:
+    - 9.6617158
+    - 45.745677
+    network_vertex: 19394
+    component_id: 1
+    landmark_reference_coordinates: *id002
+    landmark_distance_m: 45.19176697
+    source: osm:w316080586
+    municipality_name: Sorisole
+    note: OSM names this building Chiesa; confirm the requested church and forecourt
+      access.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n1998793841
+      name: Piazza Alpini
+      coordinates:
+      - 9.6628613
+      - 45.7443673
+      straight_line_m: 170.69343568
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 074987f6658f2d26d371db7d5776d21f75a316819ee59ee66a1fbcf19a7418ce
+  - proposal_id: sorisole:16193
+    start_id: sorisole
+    access_name: Chiesa prepositurale di Sorisole forecourt
+    coordinates:
+    - 9.6616831
+    - 45.7456798
+    network_vertex: 16193
+    component_id: 1
+    landmark_reference_coordinates: *id002
+    landmark_distance_m: 47.66428942
+    source: osm:w316080586
+    municipality_name: Sorisole
+    note: OSM names this building Chiesa; confirm the requested church and forecourt
+      access.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n1998793841
+      name: Piazza Alpini
+      coordinates:
+      - 9.6628613
+      - 45.7443673
+      straight_line_m: 172.29942514
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 0a5a5e12d5c52b3f1aef6232db3d0f66729de1c6950d441adcbc472638054c3e
+  - proposal_id: sorisole:27299
+    start_id: sorisole
+    access_name: Chiesa prepositurale di Sorisole forecourt
+    coordinates:
+    - 9.6624168
+    - 45.7459787
+    network_vertex: 27299
+    component_id: 1
+    landmark_reference_coordinates: *id002
+    landmark_distance_m: 52.58052038
+    source: osm:w316080586
+    municipality_name: Sorisole
+    note: OSM names this building Chiesa; confirm the requested church and forecourt
+      access.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n1998793841
+      name: Piazza Alpini
+      coordinates:
+      - 9.6628613
+      - 45.7443673
+      straight_line_m: 182.4108639
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 180aa172d9ecde180b34bdc2b286e4108b58a6f766fa64db075103d2be6d60cb
+- start_id: torre_boldone
+  request:
+    name: Chiesa minore di San Lorenzo, Redona access
+    source: osm:w361378747
+    point: &id003
+    - 9.69215
+    - 45.71069
+    place: Bergamo
+    note: Requested Redona access serves the Torre Boldone search label; it is not
+      a geographic alias.
+  options:
+  - proposal_id: torre_boldone:15642
+    start_id: torre_boldone
+    access_name: Chiesa minore di San Lorenzo, Redona access
+    coordinates:
+    - 9.6920465
+    - 45.7108672
+    network_vertex: 15642
+    component_id: 1
+    landmark_reference_coordinates: *id003
+    landmark_distance_m: 21.28010689
+    source: osm:w361378747
+    municipality_name: Bergamo
+    note: Requested Redona access serves the Torre Boldone search label; it is not
+      a geographic alias.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n4080758196
+      name: '6'
+      coordinates:
+      - 9.6927206
+      - 45.7107225
+      straight_line_m: 54.89801634
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 7fa8fe81b1b7da65789d9fa5588737007f5026296a178e8fe40ef5679812e269
+  - proposal_id: torre_boldone:157
+    start_id: torre_boldone
+    access_name: Chiesa minore di San Lorenzo, Redona access
+    coordinates:
+    - 9.6921522
+    - 45.7109096
+    network_vertex: 157
+    component_id: 1
+    landmark_reference_coordinates: *id003
+    landmark_distance_m: 24.40818984
+    source: osm:w361378747
+    municipality_name: Bergamo
+    note: Requested Redona access serves the Torre Boldone search label; it is not
+      a geographic alias.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n4080758196
+      name: '6'
+      coordinates:
+      - 9.6927206
+      - 45.7107225
+      straight_line_m: 48.90093733
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 10a4b0f5cd27a44c6091d151dc767bba732828f402d62bc018372dca665cc219
+  - proposal_id: torre_boldone:6068
+    start_id: torre_boldone
+    access_name: Chiesa minore di San Lorenzo, Redona access
+    coordinates:
+    - 9.6932867
+    - 45.7107516
+    network_vertex: 6068
+    component_id: 1
+    landmark_reference_coordinates: *id003
+    landmark_distance_m: 88.77467735
+    source: osm:w361378747
+    municipality_name: Bergamo
+    note: Requested Redona access serves the Torre Boldone search label; it is not
+      a geographic alias.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n5509551922
+      name: '472'
+      coordinates:
+      - 9.6928308
+      - 45.7105481
+      straight_line_m: 42.09239808
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 9177f85fd84d0e873853d8e84f200b0f55c7a413cc62a9621896d21bb3676ef8
+- start_id: alzano_lombardo
+  request:
+    name: Chiesa di San Rocco, Ranica access
+    source: osm:w71774561
+    point: &id004
+    - 9.70235
+    - 45.73195
+    place: Ranica
+    note: Requested Ranica access serves the Alzano Lombardo search label; municipality
+      remains Ranica.
+  options:
+  - proposal_id: alzano_lombardo:5141
+    start_id: alzano_lombardo
+    access_name: Chiesa di San Rocco, Ranica access
+    coordinates:
+    - 9.7024292
+    - 45.7318651
+    network_vertex: 5141
+    component_id: 1
+    landmark_reference_coordinates: *id004
+    landmark_distance_m: 11.27150306
+    source: osm:w71774561
+    municipality_name: Ranica
+    note: Requested Ranica access serves the Alzano Lombardo search label; municipality
+      remains Ranica.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n2032423260
+      name: '563'
+      coordinates:
+      - 9.7110076
+      - 45.725032
+      straight_line_m: 1011.28303333
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: fc4d5b6b089664e5830d2aa4c8cba7ca665baa6cfdad7a1a01cf6c2148156c12
+  - proposal_id: alzano_lombardo:11794
+    start_id: alzano_lombardo
+    access_name: Chiesa di San Rocco, Ranica access
+    coordinates:
+    - 9.7021787
+    - 45.73195
+    network_vertex: 11794
+    component_id: 1
+    landmark_reference_coordinates: *id004
+    landmark_distance_m: 13.33339322
+    source: osm:w71774561
+    municipality_name: Ranica
+    note: Requested Ranica access serves the Alzano Lombardo search label; municipality
+      remains Ranica.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n2032423260
+      name: '563'
+      coordinates:
+      - 9.7110076
+      - 45.725032
+      straight_line_m: 1031.27909451
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 1577f6f4473e705d5fc58d39b4181b055ca8adea8144b35691a2119153dcccae
+  - proposal_id: alzano_lombardo:21117
+    start_id: alzano_lombardo
+    access_name: Chiesa di San Rocco, Ranica access
+    coordinates:
+    - 9.7018221
+    - 45.7319231
+    network_vertex: 21117
+    component_id: 1
+    landmark_reference_coordinates: *id004
+    landmark_distance_m: 41.19853167
+    source: osm:w71774561
+    municipality_name: Ranica
+    note: Requested Ranica access serves the Alzano Lombardo search label; municipality
+      remains Ranica.
+    access_modes:
+    - on_foot
+    review_status: needs_review
+    network_hash: 7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde
+    nearest_stop:
+      source: osm:n2032423261
+      name: '562'
+      coordinates:
+      - 9.7077412
+      - 45.7234715
+      straight_line_m: 1046.2777315
+      walking_distance_m: null
+      walking_access_verified: false
+      service_verified: false
+    content_hash: 3142faab460726f01e4e3f4ccfd21c3090f35af307e8ed29b0a20eb88a01f238

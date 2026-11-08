@@ -97,3 +97,7 @@ frontend/public/maplibre/
 
 # Claude Code per-session flags (quick-fix mode)
 .claude/state/
+
+# Isolated Parco catalogue credentials and generated review artifacts.
+/.env.parco
+/data/parco_dei_colli/generated/

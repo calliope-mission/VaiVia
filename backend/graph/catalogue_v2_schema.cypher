@@ -1,0 +1,15 @@
+CREATE CONSTRAINT cv2_route IF NOT EXISTS FOR (n:Route) REQUIRE n.route_id IS UNIQUE;
+CREATE CONSTRAINT cv2_version IF NOT EXISTS FOR (n:RouteVersion) REQUIRE n.route_version_id IS UNIQUE;
+CREATE CONSTRAINT cv2_leg IF NOT EXISTS FOR (n:Leg) REQUIRE n.leg_id IS UNIQUE;
+CREATE CONSTRAINT cv2_assessment IF NOT EXISTS FOR (n:Assessment) REQUIRE n.assessment_id IS UNIQUE;
+CREATE CONSTRAINT cv2_rule IF NOT EXISTS FOR (n:RuleResult) REQUIRE n.rule_result_id IS UNIQUE;
+CREATE CONSTRAINT cv2_access IF NOT EXISTS FOR (n:POIAccess) REQUIRE n.access_id IS UNIQUE;
+CREATE CONSTRAINT cv2_poi IF NOT EXISTS FOR (n:POI) REQUIRE n.poi_id IS UNIQUE;
+CREATE CONSTRAINT cv2_label IF NOT EXISTS FOR (n:StartLabel) REQUIRE n.label_id IS UNIQUE;
+CREATE CONSTRAINT cv2_start IF NOT EXISTS FOR (n:StartPoint) REQUIRE n.start_id IS UNIQUE;
+CREATE CONSTRAINT cv2_character IF NOT EXISTS FOR (n:Character) REQUIRE n.character_id IS UNIQUE;
+CREATE CONSTRAINT cv2_release IF NOT EXISTS FOR (n:Release) REQUIRE n.release_id IS UNIQUE;
+CREATE CONSTRAINT cv2_municipality IF NOT EXISTS FOR (n:Municipality) REQUIRE n.municipality_id IS UNIQUE;
+CREATE CONSTRAINT cv2_trail IF NOT EXISTS FOR (n:Trail) REQUIRE n.trail_id IS UNIQUE;
+CREATE CONSTRAINT cv2_habitat IF NOT EXISTS FOR (n:Habitat) REQUIRE n.habitat_id IS UNIQUE;
+CREATE FULLTEXT INDEX cv2_names IF NOT EXISTS FOR (n:StartLabel|Municipality|Trail|POI) ON EACH [n.search_names] OPTIONS {indexConfig:{`fulltext.analyzer`:'standard-folding'}};

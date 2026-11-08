@@ -170,7 +170,9 @@ class ChatOrchestrator:
         embedder: Embedder | None = None,
         planner: PlannerState | None = None,
         outing_docs: dict[str, list[dict]] | None = None,
+        catalogue: Any = None,
     ) -> None:
+        self._catalogue = catalogue
         self._db = db
         self._llm = llm
         self._store = store
@@ -233,7 +235,20 @@ class ChatOrchestrator:
                     )
                 )
             else:
-                plan = ComposedPlan(outing=standing.outing.model_copy(update=chip))
+                updates = dict(chip)
+                if (
+                    settings.route_mode == "catalogue"
+                    and "surface_exclusions" in updates
+                ):
+                    updates["surface_exclusions"] = list(
+                        dict.fromkeys(
+                            [
+                                *standing.outing.surface_exclusions,
+                                *updates["surface_exclusions"],
+                            ]
+                        )
+                    )
+                plan = ComposedPlan(outing=standing.outing.model_copy(update=updates))
                 refined = True
         else:
             plan_result = await self._llm.extract_plan(
@@ -241,7 +256,22 @@ class ChatOrchestrator:
             )
             plan_usage = plan_result.usage
             subqueries = drop_unsaid_places(plan_result.envelope.subqueries, message)
+            # Catalogue mode must preserve every explicit structured bound,
+            # including zero. The legacy pack composer sanitizes in place.
+            raw_searches = (
+                [
+                    s.model_copy(deep=True)
+                    for s in subqueries
+                    if isinstance(s, TrailSearchIntent)
+                ]
+                if settings.route_mode == "catalogue"
+                else []
+            )
             plan = compose(subqueries)
+            if raw_searches and not plan.is_clarify:
+                from chat.composer import merge_searches
+
+                plan.search = merge_searches(raw_searches)
             # reset discards the plan in force BEFORE refine is considered: it
             # is the only way to clear a constraint (a delta can change one
             # but not unset it), and it must also stop a clarify turn carrying
@@ -252,7 +282,97 @@ class ChatOrchestrator:
                 standing = standing_load(standing_raw)
                 if standing is not None:
                     plan = apply_delta(standing, plan)
+                    if settings.route_mode == "catalogue":
+                        if standing.outing and plan.outing:
+                            plan.outing = plan.outing.model_copy(
+                                update={
+                                    "surface_exclusions": list(
+                                        dict.fromkeys(
+                                            [
+                                                *standing.outing.surface_exclusions,
+                                                *plan.outing.surface_exclusions,
+                                            ]
+                                        )
+                                    )
+                                }
+                            )
+                        if standing.search and plan.search:
+                            plan.search = plan.search.model_copy(
+                                update={
+                                    "surface_exclusions": list(
+                                        dict.fromkeys(
+                                            [
+                                                *standing.search.surface_exclusions,
+                                                *plan.search.surface_exclusions,
+                                            ]
+                                        )
+                                    )
+                                }
+                            )
                     refined = True
+        if (
+            settings.route_mode == "catalogue"
+            and refined
+            and plan.outing
+            and (plan.outing.refine_from or plan.outing.relative_distance)
+        ):
+            from chat.catalogue import refine_selected
+
+            prior_cards = (last_intent or {}).get("catalogue_cards", [])
+            if not isinstance(prior_cards, list):
+                prior_cards = []
+            # References survive backend restart. Rehydrate their exact version
+            # before deriving a new limit from a selected route's old metrics.
+            if prior_cards and self._catalogue is not None:
+                from fastapi import HTTPException
+
+                try:
+                    index = (
+                        plan.outing.refine_from - 1
+                        if plan.outing.refine_from
+                        else min(
+                            range(len(prior_cards)),
+                            key=lambda i: prior_cards[i]["distance_m"],
+                        )
+                    )
+                    if 0 <= index < len(prior_cards):
+                        reference = prior_cards[index]
+                        document = await self._catalogue.store.document(
+                            reference["route_id"], reference["version"]
+                        )
+                        prior_cards = list(prior_cards)
+                        prior_cards[index] = {
+                            **reference,
+                            "distance_m": document["measures"]["distance_m"],
+                            "start_name": document["catalogue"]["start_name"],
+                            "character": document["catalogue"]["character"],
+                        }
+                except HTTPException as exc:
+                    if exc.status_code != 404:
+                        raise
+                    plan = ComposedPlan(
+                        clarify=ClarifyIntent(
+                            question=(
+                                "That approved route version is no longer available. "
+                                "Ask again before refining it."
+                            )
+                        )
+                    )
+            if not plan.is_clarify:
+                plan = refine_selected(plan, prior_cards)
+        if settings.route_mode == "catalogue" and refined and near is None:
+            saved_near = (last_intent or {}).get("catalogue_near")
+            if isinstance(saved_near, (list, tuple)) and len(saved_near) == 2:
+                lat, lon = saved_near
+                if (
+                    isinstance(lat, (int, float))
+                    and not isinstance(lat, bool)
+                    and isinstance(lon, (int, float))
+                    and not isinstance(lon, bool)
+                    and -90 <= lat <= 90
+                    and -180 <= lon <= 180
+                ):
+                    near = (lat, lon)
         plan.near = near
         yield ChatEvent("intent", {"subqueries": [s.model_dump() for s in subqueries]})
         logger.info(
@@ -303,6 +423,12 @@ class ChatOrchestrator:
             )
             answer_parts.append(question)
             yield ChatEvent("token", {"delta": question})
+        elif results.get("catalogue"):
+            # Outcome/readback are deterministic; an answer model cannot turn
+            # an alternative into a match or invent a route/opening claim.
+            text = results["catalogue_answer"]
+            answer_parts.append(text)
+            yield ChatEvent("token", {"delta": text})
         elif chip is not None:
             # A chip turn spends nothing: the answer is a count, and the count
             # is Python's.
@@ -339,6 +465,29 @@ class ChatOrchestrator:
             intent={
                 "subqueries": [s.model_dump() for s in subqueries],
                 "standing": (standing_dump(plan) if not turn_clarify else standing_raw),
+                **(
+                    {
+                        "catalogue_cards": refs.get(
+                            "catalogue_refinement_cards",
+                            (
+                                (last_intent or {}).get("catalogue_cards", [])
+                                if standing_raw is not None
+                                else []
+                            ),
+                        ),
+                        "catalogue_near": (
+                            list(plan.near)
+                            if plan.near is not None
+                            else (
+                                (last_intent or {}).get("catalogue_near")
+                                if turn_clarify and standing_raw is not None
+                                else None
+                            )
+                        ),
+                    }
+                    if settings.route_mode == "catalogue"
+                    else {}
+                ),
             },
             result_refs=refs,
         )
@@ -390,6 +539,13 @@ class ChatOrchestrator:
         if plan.is_clarify:
             assert plan.clarify is not None
             return _clarified(plan.clarify.question, plan.clarify.suggestions)
+
+        if get_settings().route_mode == "catalogue":
+            if self._catalogue is None:
+                from fastapi import HTTPException
+
+                raise HTTPException(503, "catalogue store unavailable")
+            return await self._catalogue.search(plan)
 
         results: dict[str, Any] = {}
         refs: dict[str, Any] = {}

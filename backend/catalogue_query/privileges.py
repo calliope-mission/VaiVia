@@ -1,0 +1,21 @@
+"""Exact fit-view reader boundary; OID lookup needs no private-schema USAGE."""
+
+FIT_READER_CHECK = (
+    "SELECT NOT r.rolsuper AND NOT r.rolcreatedb "
+    "AND NOT r.rolcreaterole\nAND NOT "
+    "r.rolbypassrls AND NOT EXISTS(SELECT 1 FROM "
+    "pg_auth_members m WHERE m.member=r.oid)\nAND "
+    "has_table_privilege(current_user,'serving.ro"
+    "ute_fit','SELECT')\nAND NOT "
+    "has_table_privilege(current_user,(SELECT "
+    "c.oid FROM pg_class c JOIN pg_namespace n ON "
+    "n.oid=c.relnamespace WHERE "
+    "n.nspname='catalogue' AND "
+    "c.relname='route_version'),'SELECT')\nAND NOT "
+    "has_table_privilege(current_user,(SELECT "
+    "c.oid FROM pg_class c JOIN pg_namespace n ON "
+    "n.oid=c.relnamespace WHERE "
+    "n.nspname='catalogue' AND "
+    "c.relname='route_version'),'UPDATE')\nFROM "
+    "pg_roles r WHERE r.rolname=current_user"
+)

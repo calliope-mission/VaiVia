@@ -1,0 +1,968 @@
+{
+  "_note": "FIXTURE ONLY. Every route, distance, surface, POI and opening-hours fact below is hypothetical. Place names are used only so the start labels and name resolution can be tested. Times are not stored here: the evaluator derives them from the brief's time model, as the release projection would.",
+  "release": {
+    "release_id": "fixture-2026-11-06",
+    "time_model_version": "adult-v1",
+    "min_shared_trail_m": 100
+  },
+  "start_labels": [
+    {
+      "id": "valtesse",
+      "name": "Valtesse",
+      "status": "active",
+      "search_names": "Valtesse"
+    },
+    {
+      "id": "citta_alta",
+      "name": "Città Alta",
+      "status": "active",
+      "search_names": "Città Alta|Citta Alta"
+    },
+    {
+      "id": "maresana",
+      "name": "Maresana",
+      "status": "active",
+      "search_names": "Maresana"
+    },
+    {
+      "id": "via_maresana",
+      "name": "Via Maresana",
+      "status": "active",
+      "search_names": "Via Maresana"
+    },
+    {
+      "id": "valverde",
+      "name": "Valverde",
+      "status": "active",
+      "search_names": "Valverde"
+    },
+    {
+      "id": "paladina",
+      "name": "Paladina",
+      "status": "active",
+      "search_names": "Paladina"
+    },
+    {
+      "id": "alzano_lombardo",
+      "name": "Alzano Lombardo",
+      "status": "awaiting_start",
+      "search_names": "Alzano Lombardo|Alzano"
+    }
+  ],
+  "municipalities": [
+    {
+      "id": "alzano_lombardo",
+      "name": "Alzano Lombardo",
+      "search_names": "Alzano Lombardo|Alzano"
+    },
+    {
+      "id": "ranica",
+      "name": "Ranica",
+      "search_names": "Ranica"
+    },
+    {
+      "id": "paladina",
+      "name": "Paladina",
+      "search_names": "Paladina"
+    }
+  ],
+  "trails": [
+    {
+      "id": "tr-533",
+      "ref": "533",
+      "network": "regional",
+      "search_names": "533|sentiero 533|trail 533|path 533"
+    }
+  ],
+  "pois": [
+    {
+      "id": "poi-canto-alto",
+      "labels": [
+        "Peak",
+        "Viewpoint"
+      ],
+      "name": "Canto Alto",
+      "search_names": "Canto Alto"
+    },
+    {
+      "id": "poi-peak-b",
+      "labels": [
+        "Peak"
+      ],
+      "name": "Fixture Peak B",
+      "search_names": "Fixture Peak B"
+    },
+    {
+      "id": "poi-vp-valtesse",
+      "labels": [
+        "Viewpoint"
+      ],
+      "name": "Fixture Viewpoint V"
+    },
+    {
+      "id": "poi-pg-valtesse",
+      "labels": [
+        "Playground"
+      ],
+      "name": "Fixture Playground V"
+    },
+    {
+      "id": "poi-f1",
+      "labels": [
+        "DrinkingWater"
+      ],
+      "name": "Fixture Fountain F1"
+    },
+    {
+      "id": "poi-f2",
+      "labels": [
+        "DrinkingWater"
+      ],
+      "name": "Fixture Fountain F2"
+    },
+    {
+      "id": "poi-pg-valverde",
+      "labels": [
+        "Playground"
+      ],
+      "name": "Fixture Playground W"
+    },
+    {
+      "id": "poi-venue-a",
+      "labels": [
+        "FoodVenue"
+      ],
+      "name": "Trattoria Fixture A",
+      "opening_hours_text": "We-Su 12:00-15:00",
+      "opening_hours_source": "osm",
+      "opening_hours_source_date": "2026-09-01"
+    },
+    {
+      "id": "poi-venue-b",
+      "labels": [
+        "FoodVenue"
+      ],
+      "name": "Trattoria Fixture B",
+      "opening_hours_text": null
+    },
+    {
+      "id": "poi-venue-c",
+      "labels": [
+        "FoodVenue"
+      ],
+      "name": "Osteria Fixture C",
+      "opening_hours_text": null
+    },
+    {
+      "id": "poi-parking-p1",
+      "labels": [
+        "Parking"
+      ],
+      "name": "Fixture Parking P1",
+      "access": "yes"
+    },
+    {
+      "id": "poi-parking-p2",
+      "labels": [
+        "Parking"
+      ],
+      "name": "Fixture Parking P2",
+      "access": null
+    },
+    {
+      "id": "poi-parking-p3",
+      "labels": [
+        "Parking"
+      ],
+      "name": "Fixture Parking P3",
+      "access": "private"
+    },
+    {
+      "id": "poi-stop-s1",
+      "labels": [
+        "TransitStop"
+      ],
+      "name": "Fixture Stop S1"
+    }
+  ],
+  "poi_accesses": [
+    {
+      "id": "acc-a",
+      "poi": "poi-venue-a",
+      "kind": "entrance",
+      "evidence": "osm_entrance",
+      "verified": true
+    },
+    {
+      "id": "acc-b",
+      "poi": "poi-venue-b",
+      "kind": "entrance",
+      "evidence": "reviewer",
+      "verified": true
+    },
+    {
+      "id": "acc-c",
+      "poi": "poi-venue-c",
+      "kind": "entrance",
+      "evidence": "reviewer",
+      "verified": true
+    }
+  ],
+  "starts": [
+    {
+      "id": "sp-valtesse",
+      "review_status": "approved",
+      "serves": [
+        "valtesse"
+      ],
+      "near": [
+        {
+          "poi": "poi-parking-p1",
+          "straight_m": 120,
+          "walk_network_m": 180,
+          "walk_path_verified": true
+        },
+        {
+          "poi": "poi-stop-s1",
+          "straight_m": 150,
+          "walk_network_m": 200,
+          "walk_path_verified": true
+        }
+      ]
+    },
+    {
+      "id": "sp-citta-alta",
+      "review_status": "approved",
+      "serves": [
+        "citta_alta"
+      ],
+      "near": [
+        {
+          "poi": "poi-parking-p3",
+          "straight_m": 50,
+          "walk_network_m": 70,
+          "walk_path_verified": true
+        }
+      ]
+    },
+    {
+      "id": "sp-maresana",
+      "review_status": "approved",
+      "serves": [
+        "maresana"
+      ],
+      "near": [
+        {
+          "poi": "poi-parking-p2",
+          "straight_m": 90,
+          "walk_network_m": null,
+          "walk_path_verified": false
+        }
+      ]
+    },
+    {
+      "id": "sp-via-maresana",
+      "review_status": "approved",
+      "serves": [
+        "via_maresana"
+      ],
+      "near": []
+    },
+    {
+      "id": "sp-valverde",
+      "review_status": "approved",
+      "serves": [
+        "valverde"
+      ],
+      "near": []
+    },
+    {
+      "id": "sp-paladina",
+      "review_status": "approved",
+      "serves": [
+        "paladina"
+      ],
+      "near": []
+    },
+    {
+      "id": "sp-ranica-san-rocco",
+      "review_status": "pending",
+      "serves": [],
+      "municipality": "ranica",
+      "requested_description": "Chiesa di San Rocco, Ranica (owner request to serve Alzano Lombardo)",
+      "near": [],
+      "requested_for": [
+        "alzano_lombardo"
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "id": "fx-r01",
+      "start": "sp-valtesse",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.6,
+      "motor_road_m": 200,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 2600,
+          "ascent_m": 60,
+          "descent_m": 60,
+          "surface": {
+            "asphalt": 200,
+            "gravel": 1500,
+            "natural": 700,
+            "untagged": 200
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 9,
+          "ends_at": {
+            "start": "sp-valtesse"
+          },
+          "visits": [
+            [
+              "poi-pg-valtesse",
+              400
+            ],
+            [
+              "poi-f1",
+              900
+            ],
+            [
+              "poi-vp-valtesse",
+              1800
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r02",
+      "start": "sp-valtesse",
+      "created_for": "family_1h",
+      "shape": "out_and_back",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.3,
+      "motor_road_m": 100,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 2000,
+          "ascent_m": 80,
+          "descent_m": 80,
+          "surface": {
+            "gravel": 200,
+            "untagged": 1800
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 11,
+          "ends_at": {
+            "start": "sp-valtesse"
+          },
+          "visits": [
+            [
+              "poi-pg-valtesse",
+              300
+            ],
+            [
+              "poi-vp-valtesse",
+              1000
+            ],
+            [
+              "poi-pg-valtesse",
+              1700
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r03",
+      "start": "sp-valtesse",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "closed",
+      "revoked": false,
+      "forest_share": 0.8,
+      "motor_road_m": 0,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 2200,
+          "ascent_m": 70,
+          "descent_m": 70,
+          "surface": {
+            "gravel": 1800,
+            "natural": 400
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 10,
+          "ends_at": {
+            "start": "sp-valtesse"
+          },
+          "visits": [
+            [
+              "poi-f1",
+              700
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r04",
+      "start": "sp-valtesse",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": true,
+      "forest_share": 0.5,
+      "motor_road_m": 0,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 2300,
+          "ascent_m": 60,
+          "descent_m": 60,
+          "surface": {
+            "gravel": 2300
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 10,
+          "ends_at": {
+            "start": "sp-valtesse"
+          },
+          "visits": [
+            [
+              "poi-f1",
+              500
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r16",
+      "start": "sp-valtesse",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.7,
+      "motor_road_m": 150,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 2500,
+          "ascent_m": 50,
+          "descent_m": 50,
+          "surface": {
+            "gravel": 2200,
+            "untagged": 300
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 8,
+          "ends_at": {
+            "start": "sp-valtesse"
+          },
+          "visits": [
+            [
+              "poi-f1",
+              1200
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r05",
+      "start": "sp-citta-alta",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.2,
+      "motor_road_m": 300,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 1600,
+          "ascent_m": 20,
+          "descent_m": 20,
+          "surface": {
+            "gravel": 1600
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 6,
+          "ends_at": {
+            "start": "sp-citta-alta"
+          },
+          "visits": [],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r06",
+      "start": "sp-citta-alta",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.4,
+      "motor_road_m": 250,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 2700,
+          "ascent_m": 40,
+          "descent_m": 40,
+          "surface": {
+            "gravel": 2700
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 7,
+          "ends_at": {
+            "start": "sp-citta-alta"
+          },
+          "visits": [],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r07",
+      "start": "sp-citta-alta",
+      "created_for": "family_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.3,
+      "motor_road_m": 400,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 3500,
+          "ascent_m": 30,
+          "descent_m": 30,
+          "surface": {
+            "gravel": 3500
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 6,
+          "ends_at": {
+            "start": "sp-citta-alta"
+          },
+          "visits": [],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r08",
+      "start": "sp-maresana",
+      "created_for": "summit_2h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "targets": "poi-canto-alto",
+      "forest_share": 0.7,
+      "motor_road_m": 300,
+      "uses_trail": [
+        {
+          "trail": "tr-533",
+          "shared_m": 1800
+        }
+      ],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 4400,
+          "ascent_m": 300,
+          "descent_m": 300,
+          "surface": {
+            "asphalt": 300,
+            "paved_generic": 200,
+            "untagged": 300,
+            "gravel": 1600,
+            "natural": 2000
+          },
+          "sac_max": "T2",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 22,
+          "ends_at": {
+            "start": "sp-maresana"
+          },
+          "visits": [
+            [
+              "poi-canto-alto",
+              2200
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r09",
+      "start": "sp-maresana",
+      "created_for": "summit_2h",
+      "shape": "out_and_back",
+      "availability": "open",
+      "revoked": false,
+      "targets": "poi-canto-alto",
+      "forest_share": 0.6,
+      "motor_road_m": 100,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 3800,
+          "ascent_m": 260,
+          "descent_m": 260,
+          "surface": {
+            "gravel": 1800,
+            "natural": 2000
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 18,
+          "ends_at": {
+            "start": "sp-maresana"
+          },
+          "visits": [
+            [
+              "poi-canto-alto",
+              1900
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r10",
+      "start": "sp-via-maresana",
+      "created_for": "summit_2h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "targets": "poi-peak-b",
+      "forest_share": 0.5,
+      "motor_road_m": 200,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 4000,
+          "ascent_m": 280,
+          "descent_m": 280,
+          "surface": {
+            "gravel": 2000,
+            "natural": 2000
+          },
+          "sac_max": "T2",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 20,
+          "ends_at": {
+            "start": "sp-via-maresana"
+          },
+          "visits": [
+            [
+              "poi-peak-b",
+              2000
+            ]
+          ],
+          "passes_near": [
+            [
+              "poi-canto-alto",
+              1500,
+              250
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fx-r11",
+      "start": "sp-valverde",
+      "created_for": "nature_to_restaurant",
+      "shape": "outbound_return",
+      "availability": "open",
+      "revoked": false,
+      "targets": "poi-venue-a",
+      "forest_share": 0.5,
+      "motor_road_m": 400,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "outbound",
+          "distance_m": 2400,
+          "ascent_m": 150,
+          "descent_m": 20,
+          "surface": {
+            "asphalt": 300,
+            "untagged": 100,
+            "gravel": 1200,
+            "natural": 800
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 12,
+          "ends_at": {
+            "access": "acc-a",
+            "network_to_target_m": 20
+          },
+          "visits": [
+            [
+              "poi-f2",
+              1000
+            ]
+          ],
+          "passes_near": [
+            [
+              "poi-venue-b",
+              1700,
+              60
+            ]
+          ]
+        },
+        {
+          "role": "return",
+          "distance_m": 2600,
+          "ascent_m": 20,
+          "descent_m": 150,
+          "surface": {
+            "untagged": 400,
+            "gravel": 1000,
+            "natural": 1200
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 12,
+          "ends_at": {
+            "start": "sp-valverde"
+          },
+          "visits": [
+            [
+              "poi-pg-valverde",
+              800
+            ]
+          ],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r12",
+      "start": "sp-valverde",
+      "created_for": "nature_to_restaurant",
+      "shape": "outbound_return",
+      "availability": "open",
+      "revoked": false,
+      "targets": "poi-venue-b",
+      "forest_share": 0.6,
+      "motor_road_m": 150,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "outbound",
+          "distance_m": 2000,
+          "ascent_m": 100,
+          "descent_m": 30,
+          "surface": {
+            "untagged": 200,
+            "gravel": 1000,
+            "natural": 800
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 10,
+          "ends_at": {
+            "access": "acc-b",
+            "network_to_target_m": 15
+          },
+          "visits": [],
+          "passes_near": []
+        },
+        {
+          "role": "return",
+          "distance_m": 2000,
+          "ascent_m": 30,
+          "descent_m": 100,
+          "surface": {
+            "untagged": 300,
+            "paved_other": 100,
+            "natural": 1600
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 10,
+          "ends_at": {
+            "start": "sp-valverde"
+          },
+          "visits": [],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r13",
+      "start": "sp-valverde",
+      "created_for": "nature_to_restaurant",
+      "shape": "outbound_return",
+      "availability": "open",
+      "revoked": false,
+      "targets": "poi-venue-c",
+      "forest_share": 0.4,
+      "motor_road_m": 250,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "outbound",
+          "distance_m": 1600,
+          "ascent_m": 60,
+          "descent_m": 10,
+          "surface": {
+            "asphalt": 160,
+            "untagged": 100,
+            "gravel": 1340
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 9,
+          "ends_at": {
+            "access": "acc-c",
+            "network_to_target_m": 30
+          },
+          "visits": [],
+          "passes_near": []
+        },
+        {
+          "role": "return",
+          "distance_m": 1600,
+          "ascent_m": 10,
+          "descent_m": 60,
+          "surface": {
+            "gravel": 1600
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 9,
+          "ends_at": {
+            "start": "sp-valverde"
+          },
+          "visits": [],
+          "passes_near": []
+        }
+      ]
+    },
+    {
+      "id": "fx-r14",
+      "start": "sp-paladina",
+      "created_for": "bike_1h",
+      "shape": "loop",
+      "availability": "open",
+      "revoked": false,
+      "forest_share": 0.4,
+      "motor_road_m": 1500,
+      "uses_trail": [],
+      "legs": [
+        {
+          "role": "whole",
+          "distance_m": 12000,
+          "ascent_m": 250,
+          "descent_m": 250,
+          "surface": {
+            "asphalt": 2000,
+            "gravel": 8000,
+            "natural": 2000
+          },
+          "sac_max": "T1",
+          "sac_unknown_m": 0,
+          "exposure": "none",
+          "max_gradient_pct": 12,
+          "mtb_max": 1,
+          "mtb_unknown_m": 0,
+          "bike_not_legal_m": 0,
+          "bike_access_unknown_m": 0,
+          "ends_at": {
+            "start": "sp-paladina"
+          },
+          "visits": [],
+          "passes_near": []
+        }
+      ]
+    }
+  ],
+  "overlaps": [
+    [
+      "fx-r01",
+      "fx-r16",
+      0.75
+    ],
+    [
+      "fx-r01",
+      "fx-r02",
+      0.3
+    ],
+    [
+      "fx-r02",
+      "fx-r16",
+      0.1
+    ],
+    [
+      "fx-r08",
+      "fx-r09",
+      0.4
+    ],
+    [
+      "fx-r12",
+      "fx-r13",
+      0.2
+    ]
+  ]
+}

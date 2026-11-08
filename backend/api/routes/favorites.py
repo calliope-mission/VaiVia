@@ -131,7 +131,11 @@ async def list_favorites(
     search answer. Order is the user's saved order — the graph does not know
     it, so the re-sort happens here.
     """
-    routes, missing = await hydrate(db, await _store(request).ids(user_id))
+    routes, missing = await hydrate(
+        db,
+        await _store(request).ids(user_id),
+        getattr(request.app.state, "catalogue", None),
+    )
     return FavoritesList(routes=routes, missing=missing)
 
 
@@ -152,7 +156,12 @@ async def set_favorite(
     its (:Route) to Neo4j (docs/route-design.md, "Ask time" step 5) — after
     which it hydrates, serves geometry and takes feedback exactly as a
     any saved route does."""
-    if body.on:
+    if body.on and get_settings().route_mode == "catalogue":
+        service = getattr(request.app.state, "catalogue", None)
+        if service is None:
+            raise HTTPException(503, "catalogue store unavailable")
+        await service.store.document(route_id)
+    elif body.on:
         rows = await db.run_named("route_exists", route_id=route_id)
         if not rows:
             document = _drawn_document(request, route_id)

@@ -133,8 +133,13 @@ function toEvent(name: string, raw: string): ChatStreamEvent | null {
 /** A saved route's geometry for its card map. A 404 is null ("no line");
  * anything else throws, so the card can say why the map is empty.
  */
-export async function fetchRouteGeoJson(routeId: string): Promise<GeoJSON.Feature | null> {
-  const response = await gatewayFetch(`/routes/${encodeURIComponent(routeId)}/geojson`);
+function routeQuery(version?: number, character?: string): string {
+  const params = new URLSearchParams({...(version === undefined ? {} : {version: String(version)}), ...(character ? {character} : {})});
+  return params.size ? `?${params}` : '';
+}
+
+export async function fetchRouteGeoJson(routeId: string, version?: number, character?: string): Promise<GeoJSON.Feature | null> {
+  const response = await gatewayFetch(`/routes/${encodeURIComponent(routeId)}/geojson${routeQuery(version, character)}`);
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`route geometry failed: ${response.status}`);
@@ -148,8 +153,8 @@ export async function fetchRouteGeoJson(routeId: string): Promise<GeoJSON.Featur
  * null, anything else throws — a 503 means the document store is unmounted
  * and silence would misreport it as "no detail".
  */
-export async function fetchRouteDetail(routeId: string): Promise<RouteDetail | null> {
-  const response = await gatewayFetch(`/routes/${encodeURIComponent(routeId)}/detail`);
+export async function fetchRouteDetail(routeId: string, version?: number, character?: string): Promise<RouteDetail | null> {
+  const response = await gatewayFetch(`/routes/${encodeURIComponent(routeId)}/detail${routeQuery(version, character)}`);
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`route detail failed: ${response.status}`);
@@ -167,10 +172,10 @@ export interface FavoritesList {
 /** The resume path: conversation turns store only route ids (result_refs);
  *  this hydrates them back into the same card rows a live answer carries.
  *  Ids whose route left the catalogue come back in `missing`. */
-export async function fetchRoutesByIds(ids: string[]): Promise<FavoritesList> {
+export async function fetchRoutesByIds(ids: string[], character?: string): Promise<FavoritesList> {
   if (ids.length === 0) return { routes: [], missing: [] };
   const response = await gatewayFetch(
-    `/routes/by-ids?ids=${encodeURIComponent(ids.join(','))}`,
+    `/routes/by-ids?ids=${encodeURIComponent(ids.join(','))}${character ? `&character=${encodeURIComponent(character)}` : ""}`,
   );
   if (!response.ok) throw new Error(`routes by ids failed: ${response.status}`);
   return (await response.json()) as FavoritesList;

@@ -1,0 +1,604 @@
+{
+  "version": "reviewed-v1",
+  "oracle_review_status": "requires-owner-cross-check-before-held-out-runs",
+  "note": "Explicit integration gold reflecting approved overrides. Original 35-case reference unchanged. Expectations authored separately from query execution.",
+  "cases": [
+    {
+      "id": "R01",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": []
+      },
+      "expected": {
+        "strict": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16",
+          "fx-r17"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R02",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "surface",
+            "attribute": "possible_asphalt_share",
+            "value": 0,
+            "scope": "every_leg",
+            "unit": "share",
+            "op": "<="
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r17"
+        ],
+        "alternatives": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16"
+        ]
+      }
+    },
+    {
+      "id": "R03",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "citta_alta",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "length",
+            "attribute": "distance_m",
+            "value": 2000,
+            "scope": "whole",
+            "unit": "m",
+            "op": "<="
+          }
+        ]
+      },
+      "expected": {
+        "strict": [],
+        "alternatives": [
+          "fx-r06"
+        ]
+      }
+    },
+    {
+      "id": "R04",
+      "spec": {
+        "character_id": "bike_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "paladina",
+        "use_availability": true,
+        "conditions": []
+      },
+      "expected": {
+        "strict": [
+          "fx-r14",
+          "fx-r19"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R05",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "play",
+            "attribute": "visits_type",
+            "value": "Playground",
+            "scope": "whole"
+          },
+          {
+            "id": "water",
+            "attribute": "visits_type",
+            "value": "DrinkingWater",
+            "scope": "whole"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r01"
+        ],
+        "alternatives": [
+          "fx-r02",
+          "fx-r16",
+          "fx-r17"
+        ]
+      }
+    },
+    {
+      "id": "R06",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "either",
+            "logic": "any",
+            "children": [
+              {
+                "id": "water",
+                "attribute": "visits_type",
+                "value": "DrinkingWater",
+                "scope": "whole"
+              },
+              {
+                "id": "play",
+                "attribute": "visits_type",
+                "value": "Playground",
+                "scope": "whole"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16",
+          "fx-r17"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R07",
+      "spec": {
+        "character_id": "summit_2h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "maresana",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "value": 120,
+            "scope": "whole",
+            "pace": "adult",
+            "unit": "min",
+            "op": "<="
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r09"
+        ],
+        "alternatives": [
+          "fx-r08"
+        ]
+      }
+    },
+    {
+      "id": "R08",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valverde",
+        "use_availability": true,
+        "conditions": []
+      },
+      "expected": {
+        "strict": [
+          "fx-r11",
+          "fx-r12",
+          "fx-r13",
+          "fx-r18"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R09",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valverde",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "value": 45,
+            "scope": "outbound",
+            "pace": "adult",
+            "unit": "min",
+            "op": "<="
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r12",
+          "fx-r13",
+          "fx-r18"
+        ],
+        "alternatives": [
+          "fx-r11"
+        ]
+      }
+    },
+    {
+      "id": "R10",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valverde",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "cap",
+            "attribute": "est_min",
+            "value": 45,
+            "scope": "outbound",
+            "pace": "adult",
+            "unit": "min",
+            "op": "<="
+          },
+          {
+            "id": "surface",
+            "attribute": "possible_asphalt_share",
+            "value": 0,
+            "scope": "every_leg",
+            "unit": "share",
+            "op": "<="
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r18"
+        ],
+        "alternatives": [
+          "fx-r12",
+          "fx-r13"
+        ]
+      }
+    },
+    {
+      "id": "R11",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valverde",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "order",
+            "attribute": "visits_order",
+            "value": [
+              "DrinkingWater",
+              "Playground"
+            ],
+            "scope": "itinerary"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r11"
+        ],
+        "alternatives": [
+          "fx-r12",
+          "fx-r13",
+          "fx-r18"
+        ]
+      }
+    },
+    {
+      "id": "R12",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "parking",
+            "attribute": "start_parking",
+            "value": null,
+            "scope": "whole"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r01",
+          "fx-r02",
+          "fx-r16",
+          "fx-r17"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R13",
+      "spec": {
+        "character_id": "summit_2h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "maresana",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "parking",
+            "attribute": "start_parking",
+            "value": null,
+            "scope": "whole"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [],
+        "alternatives": [
+          "fx-r08",
+          "fx-r09"
+        ]
+      }
+    },
+    {
+      "id": "R14",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "water",
+            "attribute": "visits_type",
+            "value": "DrinkingWater",
+            "scope": "whole"
+          },
+          {
+            "id": "avoid",
+            "logic": "not",
+            "children": [
+              {
+                "id": "view",
+                "attribute": "visits_type",
+                "value": "Viewpoint",
+                "scope": "whole"
+              }
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r16",
+          "fx-r17"
+        ],
+        "alternatives": [
+          "fx-r01"
+        ]
+      }
+    },
+    {
+      "id": "R15",
+      "spec": {
+        "character_id": "summit_2h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "maresana",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "trail",
+            "attribute": "uses_trail",
+            "value": "533",
+            "scope": "whole"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r08"
+        ],
+        "alternatives": [
+          "fx-r09"
+        ]
+      }
+    },
+    {
+      "id": "R16",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "nonrelaxable",
+            "attribute": "visits_poi",
+            "value": "missing-peak",
+            "scope": "whole",
+            "relaxable": false
+          }
+        ]
+      },
+      "expected": {
+        "strict": [],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R17",
+      "spec": {
+        "character_id": "bike_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "paladina",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "op": "between",
+            "value": [
+              60,
+              70
+            ],
+            "unit": "min",
+            "scope": "whole",
+            "pace": "bike"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [],
+        "alternatives": [
+          "fx-r14",
+          "fx-r19"
+        ]
+      }
+    },
+    {
+      "id": "R18",
+      "spec": {
+        "character_id": "bike_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "paladina",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "time",
+            "attribute": "est_min",
+            "op": "<=",
+            "value": 60,
+            "unit": "min",
+            "scope": "whole",
+            "pace": "bike"
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r14"
+        ],
+        "alternatives": [
+          "fx-r19"
+        ]
+      }
+    },
+    {
+      "id": "R19",
+      "spec": {
+        "character_id": "family_1h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valtesse",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "destination",
+            "attribute": "target_type",
+            "value": "Peak",
+            "scope": "itinerary",
+            "relaxable": false
+          }
+        ]
+      },
+      "expected": {
+        "strict": [],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R20",
+      "spec": {
+        "character_id": "summit_2h",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "maresana",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "destination",
+            "attribute": "target_type",
+            "value": "Peak",
+            "scope": "itinerary",
+            "relaxable": false
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r08",
+          "fx-r09"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R21",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valverde",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "destination",
+            "attribute": "target_poi",
+            "value": "poi-venue-b",
+            "scope": "itinerary",
+            "relaxable": false
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r12",
+          "fx-r18"
+        ],
+        "alternatives": []
+      }
+    },
+    {
+      "id": "R22",
+      "spec": {
+        "character_id": "nature_to_restaurant",
+        "release_id": "fixture-reviewed-v1",
+        "start_label": "valverde",
+        "use_availability": true,
+        "conditions": [
+          {
+            "id": "destination",
+            "attribute": "target_type",
+            "value": "FoodVenue",
+            "scope": "itinerary",
+            "relaxable": false
+          }
+        ]
+      },
+      "expected": {
+        "strict": [
+          "fx-r11",
+          "fx-r12",
+          "fx-r13",
+          "fx-r18"
+        ],
+        "alternatives": []
+      }
+    }
+  ]
+}

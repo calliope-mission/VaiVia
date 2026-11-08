@@ -354,3 +354,30 @@ RETURN min(i.location.latitude) AS min_lat,
        min(i.location.longitude) AS min_lon,
        max(i.location.latitude) AS max_lat,
        max(i.location.longitude) AS max_lon
+
+
+// name: catalogue_manifest
+MATCH (m:CatalogueManifest {territory_id:$territory})
+RETURN m.release_id AS release_id,m.route_count AS route_count
+
+// name: catalogue_matches
+MATCH (r:Route:CatalogueRoute {territory_id:$territory,release_id:$release_id,status:'approved'})
+WHERE r.character_id IN $characters AND r.start_id IN $starts
+AND all(rule IN $rules WHERE r[rule.field] IS NOT NULL AND
+ CASE rule.op
+ WHEN 'max' THEN r[rule.field] <= rule.value
+ WHEN 'min' THEN r[rule.field] >= rule.value
+ WHEN 'equals' THEN r[rule.field] = rule.value
+ WHEN 'in' THEN r[rule.field] IN rule.value
+ WHEN 'contains' THEN rule.value IN r[rule.field]
+ WHEN 'contains_all' THEN all(v IN rule.value WHERE v IN r[rule.field])
+ ELSE false END)
+RETURN r.route_id AS route_id,r.version AS version,r.release_id AS release_id
+ORDER BY r.score DESC,r.route_id
+LIMIT $limit
+
+// name: catalogue_candidates
+MATCH (r:Route:CatalogueRoute {territory_id:$territory,release_id:$release_id,status:'approved'})
+RETURN r.route_id AS route_id,r.version AS version,r.release_id AS release_id
+ORDER BY r.score DESC,r.route_id
+LIMIT $limit
