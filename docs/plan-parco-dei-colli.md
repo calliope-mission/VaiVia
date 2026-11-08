@@ -1,7 +1,7 @@
 ---
 status: active
 step: product
-next: Implement the approved reviewed-contract integration, isolated database fixture parity and shared evaluation foundation; preserve real-generation review gates.
+next: Finish real candidate generation, then review territorial evidence, measured calibration and exact route/character versions before publication.
 ---
 
 # Parco dei Colli di Bergamo — approved plan
@@ -171,8 +171,8 @@ owner reviews route versions before release. Software fixtures do not bypass gat
 - [ ] Live model/7-case containment checks with a valid local key.
 - [x] Owner network approval and eight start approvals received; retain the entire network.
 - [x] Character/admin proposal, standalone ontology prompt and two ReAct design proposals prepared.
-- [ ] Resolve/review four relocated starts, preserve eight approvals and import the reviewed decision.
-- [ ] Freeze character parameters and implement expanded admin candidate/rule review after design review.
+- [x] Resolve/review four relocated starts, preserve eight approvals and import the reviewed decision.
+- [x] Freeze character parameters and implement expanded admin candidate/rule review after design review.
 - [ ] Real catalogue generation, compatibility assessments and owner route-version review.
 - [ ] Ontology workshop and independent ReAct design reviews before graph/agent changes.
 
@@ -330,7 +330,7 @@ Implementation milestones (software completed; release and experiment gates belo
 - [x] Shared SearchSpec and execution plan, baseline adapter, B fragments and C IR/fit-view experiment.
 - [x] A's pinned-parser canonical AST guard, disposable serving isolation and adversarial checks on fictional snapshots.
 - [x] Shared S0–S6 runners, scoring/ADR tooling, full local checks and browser acceptance.
-- [ ] Owner approval of the four replacement accesses and current feasibility report.
+- [x] Owner approval of the four replacement accesses and current feasibility report.
 - [ ] Territorial evidence, measured calibration and exact route/character approvals.
 - [ ] Independent evaluation oracle, live English/conversation/load runs and an owner decision on the query-builder experiments.
 
@@ -365,3 +365,29 @@ The local console is restarted with the fix; existing tabs must reload for the
 new review token and controls. The owner's CLAUDE.md and reviewed start YAML are
 preserved. No territorial route or feasibility approval was invented by tests.
 The operating guide explains the preset/save/feasibility/build sequence.
+
+
+## Owner parameter and feasibility approval — 2026-11-08
+
+Oscar Arroyo Vega saved revision `admin-4e412821227e` and approved the matching
+feasibility report at `2026-11-08T14:34:20.277+00:00`. All twelve starts are
+approved, including the northeast Via Bassani access selected for Monterosso.
+The approved network remains unchanged. The genuine database decision is exported
+in `data/parco_dei_colli/feasibility-review.oscar-2026-11-08.json`.
+
+Owner tuning: family maximum distance 4,000 m; bike 45-80 estimated minutes;
+summit 95-140 estimated minutes; restaurant possible-asphalt cap 30% outbound;
+maximum attempts 500. Time models and required evidence/access protections are
+unchanged. Explicit user constraints continue to apply independently.
+
+- [x] Freeze the genuine reviewed starts, character configuration and feasibility hashes.
+- [x] Correct a real-data surface precision failure using original measured lengths, without cap margins or normalization of rounded card shares.
+- [x] Verify 453 pipeline/shared tests (one optional skip); compare original and cached directional routing costs and core crossing order on the actual isolated network.
+- [ ] Complete the first territorial candidate build and inspect the stored review queues.
+- [ ] Owner evidence, measured calibration and exact route/character decisions before publication.
+
+The offline build uses four searches in parallel over one exported PostgreSQL
+snapshot, stages measured proposals locally and applies the existing deterministic
+selection/persistence path. It checks that the reviewed input files and database
+evidence/catalogue state have not changed before committing. All retained routes
+enter review; this operation creates no route approval, graph release or deployment.

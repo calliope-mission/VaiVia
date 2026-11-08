@@ -643,3 +643,16 @@ printed per reason. sql/v2/0008 carries the measurement beside the column.
 ## Parco validated catalogue
 
 `catalogue.build` adds the reviewed source/start/network and route-version/release stages without changing the pack exporter. Polygon normalization records findings and before/after fixes. Native DTM nodata remains unknown. Geometry IDs exclude sampling points and run IDs; content hashes include metrics, source/evidence and character/time configuration. Only exact current reviews can approve; known hard failures cannot be waived. See [catalogue operation](../../docs/parco-dei-colli.md).
+
+Catalogue surface proportions are measured from original segment lengths with
+`math.fsum`, before card rounding. Display shares rounded to four decimals may
+sum to 0.9999 and cannot prove a hard surface cap. Unknown surfaces remain in the
+possible-asphalt upper bound; do not normalize rounded shares or add a cap margin.
+
+Offline generation and reassessment use transaction-local custom query plans so
+PostGIS folds the bound route geometry once for nearby-POI predicates. Routing
+costs, buffer membership and exact ordered core crossings are cached only in
+connection-local temporary tables. Costs retain the original multiplication order
+and prohibited directions remain negative. Repeated recipes reuse measurements
+only while the reviewed network and segment-evidence fingerprint remain current.
+These caches change neither candidate parameters nor eligibility rules.

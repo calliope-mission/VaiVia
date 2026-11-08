@@ -58,14 +58,22 @@ Saving changes invalidates the previous feasibility report; affected existing
 route assessments are withdrawn and queued for reassessment. No route is approved,
 generated or published by this action. Required access/evidence checks remain fixed.
 The underlying file is [characters.yaml](../data/parco_dei_colli/characters.yaml).
-The initial defaults implement reviewed revision 3:
+The saved owner revision `admin-4e412821227e` (Oscar Arroyo Vega, 8 November 2026)
+retains the reviewed revision 3 protections with these tuned numeric bounds:
 
 | Character | Estimated moving time | Principal hard limits |
 |---|---|---|
-| family_1h | 45-75 min at child pace | Independent walkers about 5-8; max 3 km, 100 m ascent, T1, 15% over 50 m; no exposure. |
-| bike_1h | 50-70 min | Unassisted recreational MTB; legal access and park-rule evidence; loop, MTB grade max 1, gradient max 20% over 50 m. |
-| summit_2h | 105-135 min including return | Reaches a mapped peak; T2 maximum; loop or out-and-back. |
-| nature_to_restaurant | 30-60 min outbound | Possible asphalt max 20% outbound; connected venue access within 50 m; T2 and no exposure; independently measured legal return. |
+| family_1h | 45-75 min at child pace | Independent walkers about 5-8; max 4 km, 100 m ascent, T1, 15% over 50 m; no exposure. |
+| bike_1h | 45-80 min | Unassisted recreational MTB; legal access and park-rule evidence; loop, MTB grade max 1, gradient max 20% over 50 m. |
+| summit_2h | 95-140 min including return | Reaches a mapped peak; T2 maximum; loop or out-and-back. |
+| nature_to_restaurant | 30-60 min outbound | Possible asphalt max 30% outbound; connected venue access within 50 m; T2 and no exposure; independently measured legal return. |
+
+The owner also raised the maximum search attempts per start/character to 500.
+These character settings do not relax an explicit user request such as "no asphalt".
+The saved feasibility decision and its exact hashes are in
+[the owner review export](../data/parco_dei_colli/feasibility-review.oscar-2026-11-08.json).
+All twelve start accesses are approved; Monterosso uses the selected northeast
+end of Via Bassani. No start or feasibility approval is a route approval.
 
 Walking uses `max(H,V)+min(H,V)/2` per section, with H at 4 km/h and V from
 300 m/h ascent plus 500 m/h descent. Child time multiplies by 1.5. Bicycle base

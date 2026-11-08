@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import math
-from collections import Counter
+from collections import Counter, OrderedDict
+from copy import deepcopy
 
 from vaivia_routes.assemble import WalkedEdge, assemble, assert_connected
 from vaivia_routes.catalogue import (
@@ -25,7 +26,7 @@ from vaivia_routes.catalogue import (
     surface_facts,
     walk_sections,
 )
-from vaivia_routes.document import SAC_ORDER
+from vaivia_routes.document import SAC_ORDER, dominant
 from vaivia_routes.ids import direction_of
 from vaivia_routes.ids import route_id as geometry_identity
 from vaivia_routes.loops import ring_points
@@ -43,43 +44,120 @@ def prepare_routing_domain(conn) -> None:
     if existing is not None:
         return
     conn.execute(
-        """CREATE TEMP TABLE catalogue_routing_domain ON COMMIT DROP AS
-        WITH territory AS MATERIALIZED (
-          SELECT ST_Buffer(ST_Transform(geom,32632),buffer_m) AS geom
+        """CREATE TEMP TABLE catalogue_routing_territory ON COMMIT DROP AS
+        WITH core AS MATERIALIZED (
+          SELECT geom,ST_Transform(geom,32632) core_utm,buffer_m
           FROM catalogue.territory WHERE territory_id=%s
-        ) SELECT e.edge_id FROM source_map.edge e CROSS JOIN territory t
-        WHERE ST_CoveredBy(ST_Transform(e.geom,32632),t.geom)""",
+        ) SELECT geom,core_utm,ST_Buffer(core_utm,buffer_m) buffered_utm FROM core""",
         (TERRITORY,),
+    )
+    conn.execute("""CREATE TEMP TABLE catalogue_routing_domain ON COMMIT DROP AS
+        SELECT e.edge_id FROM source_map.edge e CROSS JOIN catalogue_routing_territory t
+        WHERE ST_CoveredBy(ST_Transform(e.geom,32632),t.buffered_utm)""")
+    conn.execute(
+        "CREATE TEMP TABLE catalogue_core_parts(edge_id bigint PRIMARY KEY,inside_parts boolean[] NOT NULL) ON COMMIT DROP"
     )
     conn.execute("CREATE UNIQUE INDEX ON catalogue_routing_domain(edge_id)")
     conn.execute("ANALYZE catalogue_routing_domain")
 
 
-def routing_sql(activity: str, penalties: set[int], weights: dict | None = None) -> str:
+def core_crossings(conn, sequence: list[tuple[int, bool]]) -> list[bool]:
+    """Cache exact core crossings per network edge, retaining walked order."""
+    prepare_routing_domain(conn)
+    ids = sorted({edge for edge, _ in sequence})
+    conn.execute(
+        """INSERT INTO pg_temp.catalogue_core_parts(edge_id,inside_parts)
+        WITH missing AS MATERIALIZED(
+          SELECT e.edge_id,ST_Transform(e.geom,32632) geom
+          FROM source_map.edge e WHERE e.edge_id=ANY(%s::bigint[])
+          AND NOT EXISTS(SELECT 1 FROM pg_temp.catalogue_core_parts c WHERE c.edge_id=e.edge_id)
+        ) SELECT e.edge_id,CASE
+          WHEN ST_Length(e.geom)<=0 THEN ARRAY[]::boolean[]
+          WHEN ST_CoveredBy(e.geom,t.core_utm) THEN ARRAY[true]
+          WHEN ST_Disjoint(e.geom,t.core_utm) THEN ARRAY[false]
+          ELSE coalesce((SELECT array_agg(p.inside ORDER BY
+            ST_LineLocatePoint(e.geom,ST_LineInterpolatePoint(p.geom,0.5)))
+            FROM (
+              SELECT true AS inside,(ST_Dump(ST_CollectionExtract(ST_Intersection(e.geom,t.core_utm),2))).geom
+              UNION ALL
+              SELECT false,(ST_Dump(ST_CollectionExtract(ST_Difference(e.geom,t.core_utm),2))).geom
+            ) p WHERE ST_Length(p.geom)>0),ARRAY[]::boolean[])
+          END FROM missing e CROSS JOIN pg_temp.catalogue_routing_territory t""",
+        (ids,),
+    )
+    return [
+        row[0]
+        for row in conn.execute(
+            """WITH steps AS(SELECT edge_id,forward,ord
+          FROM unnest(%s::bigint[],%s::boolean[]) WITH ORDINALITY s(edge_id,forward,ord))
+        SELECT p.inside FROM steps s JOIN pg_temp.catalogue_core_parts c USING(edge_id)
+        CROSS JOIN LATERAL unnest(c.inside_parts) WITH ORDINALITY p(inside,part_ord)
+        ORDER BY s.ord,CASE WHEN s.forward THEN p.part_ord ELSE -p.part_ord END""",
+            ([edge for edge, _ in sequence], [forward for _, forward in sequence]),
+        ).fetchall()
+    ]
+
+
+def routing_components(activity: str, weights: dict | None) -> tuple[str, str, str]:
     if activity not in ("walk", "bike"):
         raise ValueError("catalogue routing activity must be walk or bike")
     view = (
         "catalogue.v_edges_bike" if activity == "bike" else "catalogue.v_catalogue_foot"
     )
-    ids = ",".join(str(int(i)) for i in sorted(penalties)) or "-1"
     weights = weights or {}
-    road = float(weights.get("road_multiplier", 1))
-    asphalt = float(weights.get("asphalt_multiplier", 1))
+    road, asphalt = float(weights.get("road_multiplier", 1)), float(
+        weights.get("asphalt_multiplier", 1)
+    )
     if not all(math.isfinite(v) and 1 <= v <= 20 for v in (road, asphalt)):
         raise ValueError("routing cost multipliers must be finite values from 1 to 20")
     factor = (
-        f"(CASE WHEN e.tags->>'highway' IN "
-        f"('path','track','bridleway','footway','steps') THEN 1 ELSE {road} END)"
-        f"*(CASE WHEN e.tags->>'surface' IN ('asphalt','paved') "
-        f"THEN {asphalt} ELSE 1 END)"
+        f"(CASE WHEN e.tags->>'highway' IN ('path','track','bridleway','footway','steps') THEN 1 ELSE {road} END)"
+        f"*(CASE WHEN e.tags->>'surface' IN ('asphalt','paved') THEN {asphalt} ELSE 1 END)"
     )
-    # Only validated internal numbers and one of two fixed view names enter SQL.
-    # Temp-table membership is prepared with the territory as a SQL parameter.
+    table = "catalogue_costs_" + activity + "_" + content_hash([road, asphalt])[:12]
+    return view, factor, table
+
+
+def routing_sql(
+    activity: str,
+    penalties: set[int],
+    weights: dict | None = None,
+    *,
+    materialized: bool = False,
+) -> str:
+    view, factor, table = routing_components(activity, weights)
+    ids = ",".join(str(int(i)) for i in sorted(penalties)) or "-1"
+    if materialized:
+        return f"""SELECT id,source,target,
+          CASE WHEN id IN ({ids}) THEN penalized_cost ELSE cost END AS cost,
+          CASE WHEN id IN ({ids}) THEN penalized_reverse_cost ELSE reverse_cost END AS reverse_cost
+          FROM pg_temp.{table} ORDER BY id"""
     return f"""SELECT v.id,v.source,v.target,
      CASE WHEN v.cost<0 THEN -1 ELSE v.cost*(CASE WHEN v.id IN ({ids}) THEN 5 ELSE 1 END)*{factor} END AS cost,
      CASE WHEN v.reverse_cost<0 THEN -1 ELSE v.reverse_cost*(CASE WHEN v.id IN ({ids}) THEN 5 ELSE 1 END)*{factor} END AS reverse_cost
      FROM {view} v JOIN source_map.edge e ON e.edge_id=v.id
      JOIN pg_temp.catalogue_routing_domain d ON d.edge_id=e.edge_id ORDER BY v.id"""
+
+
+def prepare_routing_edges(conn, activity: str, weights: dict | None = None) -> None:
+    view, factor, table = routing_components(activity, weights)
+    if (
+        conn.execute("SELECT to_regclass(%s)", ("pg_temp." + table,)).fetchone()[0]
+        is not None
+    ):
+        return
+    # Keep both cases in the original multiplication order: changing the
+    # penalty after rounding a weighted cost could change a shortest-path tie.
+    conn.execute(f"""CREATE TEMP TABLE {table} ON COMMIT DROP AS
+        SELECT v.id,v.source,v.target,
+          CASE WHEN v.cost<0 THEN -1 ELSE v.cost*1*{factor} END AS cost,
+          CASE WHEN v.cost<0 THEN -1 ELSE v.cost*5*{factor} END AS penalized_cost,
+          CASE WHEN v.reverse_cost<0 THEN -1 ELSE v.reverse_cost*1*{factor} END AS reverse_cost,
+          CASE WHEN v.reverse_cost<0 THEN -1 ELSE v.reverse_cost*5*{factor} END AS penalized_reverse_cost
+        FROM {view} v JOIN source_map.edge e ON e.edge_id=v.id
+        JOIN pg_temp.catalogue_routing_domain d ON d.edge_id=e.edge_id ORDER BY v.id""")
+    conn.execute(f"CREATE UNIQUE INDEX ON {table}(id)")
+    conn.execute(f"ANALYZE {table}")
 
 
 def leg(
@@ -91,10 +169,11 @@ def leg(
     weights: dict | None = None,
 ) -> list[tuple[int, bool]]:
     prepare_routing_domain(conn)
+    prepare_routing_edges(conn, activity, weights)
     rows = conn.execute(
         """SELECT p.node,e.edge_id,e.source FROM pgr_dijkstra(%s,%s::bigint,%s::bigint,directed:=true) p
       JOIN source_map.edge e ON e.edge_id=p.edge WHERE p.edge>=0 ORDER BY p.seq""",
-        (routing_sql(activity, penalties, weights), start, end),
+        (routing_sql(activity, penalties, weights, materialized=True), start, end),
     ).fetchall()
     return [(edge, node == source) for node, edge, source in rows]
 
@@ -212,6 +291,9 @@ def candidates(conn, start: dict, key: str, spec: dict, registry: dict):
     )
     attempts = 0
     previous_paths: dict[int, set[int]] = {}
+    measured = OrderedDict()
+    measured_epoch = None
+    measured_network = None
     weights = spec.get("routing_costs", {})
     for target_idx in range(n):
         minutes = low + (high - low) * target_idx / max(1, n - 1)
@@ -303,9 +385,56 @@ def candidates(conn, start: dict, key: str, spec: dict, registry: dict):
                         # hard checks reject it if any reverse traversal is forbidden.
                         sequence += [(e, not f) for e, f in reversed(sequence)]
                 if sequence:
-                    yield build_candidate(
-                        conn, start, key, spec, registry, sequence, shape, destination
-                    )
+                    network, evidence = conn.execute(
+                        "SELECT t.network_hash,coalesce((SELECT jsonb_agg("
+                        "jsonb_build_object('segment_hash',e.segment_hash,'assessment',e.assessment,"
+                        "'reviewer',e.reviewer,'reviewed_at',e.reviewed_at) ORDER BY e.segment_hash) "
+                        "FROM catalogue.segment_evidence e WHERE e.territory_id=t.territory_id),"
+                        "'[]'::jsonb) FROM catalogue.territory t WHERE t.territory_id=%s",
+                        (TERRITORY,),
+                    ).fetchone()
+                    if measured_network is not None and network != measured_network:
+                        raise ValueError(
+                            "network changed during candidate search; restart from its reviewed version"
+                        )
+                    measured_network = network
+                    epoch = content_hash(evidence)
+                    if epoch != measured_epoch:
+                        measured.clear()
+                        measured_epoch = epoch
+                    recipe = (shape, tuple(sequence), content_hash(destination))
+                    if recipe not in measured:
+                        measured[recipe] = build_candidate(
+                            conn,
+                            start,
+                            key,
+                            spec,
+                            registry,
+                            sequence,
+                            shape,
+                            destination,
+                        )
+                    measured.move_to_end(recipe)
+                    if len(measured) > 16:
+                        measured.popitem(last=False)
+                    # Repeated recipes still contribute to the same diagnostics,
+                    # but do not repeat expensive measurements of unchanged inputs.
+                    yield deepcopy(measured[recipe])
+
+
+def surface_distribution(walked: list[WalkedEdge]) -> dict[str, float]:
+    """Keep measured length precision; rounded card shares cannot prove a cap."""
+    lengths: dict[str, list[float]] = {}
+    for edge in walked:
+        if not math.isfinite(edge.length_m) or edge.length_m < 0:
+            raise ValueError("invalid measured segment length")
+        if edge.length_m:
+            lengths.setdefault(edge.surface or "unknown", []).append(edge.length_m)
+    metres = {key: math.fsum(values) for key, values in lengths.items()}
+    total = math.fsum(metres.values())
+    if total <= 0:
+        raise ValueError("candidate has no measured surface length")
+    return {key: value / total for key, value in sorted(metres.items())}
 
 
 def build_candidate(
@@ -320,6 +449,7 @@ def build_candidate(
     *,
     return_sequence: list[tuple[int, bool]] | None = None,
 ) -> dict:
+    prepare_routing_domain(conn)
     ids = sorted({e for e, _ in sequence})
     rows = conn.execute(
         """SELECT e.edge_id,e.source,e.target,e.length_m,ST_AsGeoJSON(e.geom),e.tags,
@@ -481,6 +611,7 @@ def build_candidate(
     if shape in ("loop", "out_and_back", "return") and walked[-1].end_vertex != home:
         raise ValueError("candidate does not return to its reviewed access")
     assembled = assemble(walked)
+    surface = surface_distribution(walked)
     coords = assembled.coords
     geometry = {"type": "LineString", "coordinates": coords}
     relation_rows = conn.execute(
@@ -509,25 +640,13 @@ def build_candidate(
             [legal, *[(by_id[e][11] or {}).get("barriers_resolved") for e in ids]]
         )
     territory_ok = conn.execute(
-        """SELECT ST_CoveredBy(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),32632),ST_Buffer(ST_Transform(geom,32632),buffer_m)) AND ST_Intersects(ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),geom) FROM catalogue.territory WHERE territory_id=%s""",
-        (json.dumps(geometry), json.dumps(geometry), TERRITORY),
+        """SELECT ST_CoveredBy(ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),32632),buffered_utm)
+          AND ST_Intersects(ST_SetSRID(ST_GeomFromGeoJSON(%s),4326),geom)
+          FROM pg_temp.catalogue_routing_territory""",
+        (json.dumps(geometry), json.dumps(geometry)),
     ).fetchone()[0]
     # Outside-core metres may only be a prefix/suffix (start/venue connectors).
-    inside = [
-        row[0]
-        for row in conn.execute(
-            """WITH steps AS (SELECT edge_id,forward,ord FROM unnest(%s::bigint[],%s::boolean[]) WITH ORDINALITY s(edge_id,forward,ord)),
-        territory AS MATERIALIZED(SELECT ST_Transform(geom,32632) AS geom FROM catalogue.territory WHERE territory_id=%s),
-        edges AS MATERIALIZED(SELECT edge_id,ST_Transform(geom,32632) AS geom FROM source_map.edge WHERE edge_id=ANY(%s::bigint[]))
-        SELECT part.inside FROM steps s JOIN edges e USING(edge_id) CROSS JOIN territory t
-        CROSS JOIN LATERAL (
-          SELECT true AS inside,(ST_Dump(ST_CollectionExtract(ST_Intersection(e.geom,t.geom),2))).geom
-          UNION ALL SELECT false,(ST_Dump(ST_CollectionExtract(ST_Difference(e.geom,t.geom),2))).geom
-        ) part WHERE ST_Length(part.geom)>0
-        ORDER BY s.ord,CASE WHEN s.forward THEN 1 ELSE -1 END*ST_LineLocatePoint(e.geom,ST_LineInterpolatePoint(part.geom,0.5))""",
-            ([e for e, _ in sequence], [f for _, f in sequence], TERRITORY, ids),
-        ).fetchall()
-    ]
+    inside = core_crossings(conn, sequence)
     indices = [i for i, on in enumerate(inside) if on]
     territory_ok &= bool(indices) and all(inside[min(indices) : max(indices) + 1])
     facts = {
@@ -574,7 +693,7 @@ def build_candidate(
         "features": sorted(features),
         "peak_access_verified": bool(reached_peak),
         "bike_samples": samples,
-        "surface": assembled.surface,
+        "surface": surface,
         "retrace_share": assembled.retrace_share,
         "loop_retrace_share": assembled.retrace_share if shape == "loop" else 0,
         "venue_access_distance_m": (
@@ -631,7 +750,7 @@ def build_candidate(
     if set(derived) & set(facts):
         raise ValueError("segment aggregate cannot override a measured fact")
     facts.update(derived)
-    facts.update(surface_facts(assembled.surface))
+    facts.update(surface_facts(surface))
     for activity, field, raw_index in (
         ("walk", "foot_legal_entire_route", 6),
         ("bike", "bicycle_legal_entire_route", 7),
@@ -735,8 +854,8 @@ def build_candidate(
         "profile": profiles if complete else None,
         "continuity": {"pieces": 1, "continuous": True, "reason": None},
         "surface": {
-            "distribution": assembled.surface,
-            "dominant": assembled.surface_dominant,
+            "distribution": surface,
+            "dominant": dominant(surface),
         },
         "difficulty": {
             "sac_max": (
@@ -1069,6 +1188,9 @@ def select_distinct(rows: list[dict], maximum: int, overlap: float) -> list[dict
 
 
 def generate(conn, starts: dict, registry: dict) -> tuple[list[dict], dict]:
+    # A generic spatial plan reparses the bound GeoJSON for each POI. Custom
+    # plans fold that constant once and retain exactly the same distance test.
+    conn.execute("SET LOCAL plan_cache_mode='force_custom_plan'")
     require_reviewed_starts(starts)
     if registry.get("schema_version", 1) >= 2:
         from catalogue.feasibility import report, require_review
