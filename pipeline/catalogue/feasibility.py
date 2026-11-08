@@ -14,6 +14,9 @@ def report(conn, registry: dict, starts: dict) -> dict:
     ).fetchone()
     if not territory:
         raise ValueError("prepare and review the network first")
+    from catalogue.countryside import current
+
+    family_context = current(conn, registry)
     totals = conn.execute("""SELECT count(*),coalesce(sum(e.length_m::numeric),0),
       coalesce(sum(e.length_m::numeric) FILTER(WHERE e.routable_foot),0),
       coalesce(sum(e.length_m::numeric) FILTER(WHERE e.routable_bike),0),
@@ -41,6 +44,16 @@ def report(conn, registry: dict, starts: dict) -> dict:
                 blockers.append("No mapped peak with connected access")
             if key == "nature_to_restaurant" and not destinations["venues"]:
                 blockers.append("No venue with a mapped connected entrance")
+            if char.get("countryside") and (
+                not family_context or family_context["status"] != "ready"
+            ):
+                blockers.append(
+                    "Prepare current countryside context before the family search"
+                )
+            if char.get("countryside"):
+                warnings.append(
+                    "Paved green-space paths are allowed. Whole-trip green and street bounds are hard limits; loops are searched first."
+                )
             if char["activity"] == "bike":
                 if not totals[3]:
                     blockers.append("No bicycle-routable network segments")
@@ -84,6 +97,9 @@ def report(conn, registry: dict, starts: dict) -> dict:
         "calibration_required": registry.get("calibration", {}),
         "review_status": "needs_review",
     }
+    if family_context is not None:
+        result["version"] = "feasibility-v3"
+        result["family_context"] = family_context
     # Exact numeric aggregation above is independent of PostgreSQL's parallel
     # float summation order. Review metadata never participates in this hash.
     result["content_hash"] = content_hash(result)
@@ -114,6 +130,13 @@ def approve(conn, body: dict, decision: dict, kind: str) -> None:
     ):
         raise ValueError(
             "Complete the pending start-access reviews before freezing feasibility"
+        )
+    if (
+        kind == "feasibility"
+        and body.get("family_context", {}).get("status") == "missing"
+    ):
+        raise ValueError(
+            "Prepare the current countryside context and refresh the feasibility report before approving"
         )
     review_timestamp(decision["reviewed_at"])
     conn.execute(

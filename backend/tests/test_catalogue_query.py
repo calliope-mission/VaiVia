@@ -4,7 +4,6 @@ import copy
 from pathlib import Path
 
 import pytest
-from vaivia_routes.catalogue import load_registry
 from vaivia_routes.catalogue_contract import Condition, SearchSpec
 
 from catalogue_query.compiler import compile_spec
@@ -12,7 +11,7 @@ from catalogue_query.engine import Engine, distinct, grounded_text
 from catalogue_query.interpretation import Interpretation, normalize
 from catalogue_query.model import Budget, ModelUnavailable
 from catalogue_query.store import FixtureStore, asyncpg_query
-from evals.fixtures import build_fixture
+from evals.fixtures import build_fixture, fixture_registry
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -41,7 +40,7 @@ class ScriptedModel:
 
 @pytest.fixture
 def registry():
-    return load_registry(ROOT / "data/parco_dei_colli/characters.yaml")
+    return fixture_registry()
 
 
 @pytest.fixture

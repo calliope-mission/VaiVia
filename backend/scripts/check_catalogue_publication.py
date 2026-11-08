@@ -49,7 +49,7 @@ def point(conn, xy):
     )["coordinates"]
 
 
-def add_edge(conn, a, b, rise, grade, index, run):
+def add_edge(conn, a, b, rise, grade, index, run, extra_tags=None):
     coords = [point(conn, a), point(conn, b)]
     vertices = []
     for c in coords:
@@ -83,6 +83,7 @@ def add_edge(conn, a, b, rise, grade, index, run):
         "sac_scale": grade,
         "mtb:scale": "0",
     }
+    tags.update(extra_tags or {})
     way = 900000 + index
     conn.execute(
         (
@@ -155,7 +156,11 @@ def add_poi(conn, pid, kind, xy, run):
     tags = (
         {"natural": "peak"}
         if kind == "peak"
-        else {"amenity": "restaurant", "opening_hours": "Mo-Fr 12:00-14:00"}
+        else (
+            {"leisure": "playground"}
+            if kind == "playground"
+            else {"amenity": "restaurant", "opening_hours": "Mo-Fr 12:00-14:00"}
+        )
     )
     conn.execute(
         (
@@ -175,6 +180,65 @@ def decision(row, assessment):
         "decision": "approved",
         "note": REVIEWER,
     }
+
+
+def exercise_countryside_context(conn, registry, run):
+    from catalogue.countryside import current, prepare
+
+    source = {
+        "id": "fictional-context",
+        "adoption": "adopted",
+        "licence": "SYNTHETIC TEST INPUT ONLY",
+        "sha256": "0" * 64,
+    }
+    conn.execute("UPDATE catalogue.territory SET sources=%s", (Jsonb([source]),))
+    for feature, kind in [("park", "landcover"), ("overlapping-forest", "forest")]:
+        conn.execute(
+            """INSERT INTO staging.catalogue_layer
+          VALUES('parco_dei_colli','fictional-context',%s,%s,
+          ST_Transform(ST_MakeEnvelope(510000,5050000,540000,5080000,32632),4326),%s,%s)""",
+            (feature, kind, Jsonb({"class": "1411 - Fictional park"}), run),
+        )
+    probes = []
+    for index, (y, highway, extra) in enumerate(
+        [
+            (5070000, "residential", {}),
+            (5070006, "footway", {}),
+            (5071000, "footway", {}),
+            (5072000, "cycleway", {}),
+            (5070000, "footway", {"layer": "1", "bridge": "yes"}),
+            (5073000, "service", {"motor_vehicle": "no"}),
+            (5074000, "service", {}),
+        ]
+    ):
+        edge, _, _ = add_edge(
+            conn,
+            (532000, y),
+            (532500, y),
+            0,
+            "hiking",
+            100 + index,
+            run,
+            {"highway": highway, "surface": "asphalt", **extra},
+        )
+        probes.append(edge)
+    body = prepare(conn, registry)
+    assert prepare(conn, registry) == body
+    assert current(conn, registry)["context_id"] == body["context_id"]
+    values = conn.execute(
+        """SELECT edge_id,green_m/length_m,street_m/length_m,unknown_m
+          FROM catalogue.edge_context WHERE context_id=%s
+          AND edge_id=ANY(%s::bigint[]) ORDER BY edge_id""",
+        (body["context_id"], probes),
+    ).fetchall()
+    assert len(values) == 7
+    for index, (_edge, green, street, unknown) in enumerate(values):
+        assert unknown < 0.01
+        if index in (0, 1, 6):
+            assert street > 0.99 and green < 0.01, values
+        else:
+            assert green > 0.99 and street < 0.01, values
+        assert green <= 1 and street <= 1
 
 
 def exercise(conn, registry, run):
@@ -256,6 +320,8 @@ def exercise(conn, registry, run):
             sequence += [(e, not f) for e, f in reversed(sequence)]
         paths[character] = (start, sequence, shape)
         starts["start_points"].append(start)
+    exercise_countryside_context(conn, registry, run)
+    add_poi(conn, 7000, "playground", (521000, 5060000), run)
     add_poi(conn, 7001, "peak", (528500, 5060000), run)
     add_poi(conn, 7002, "restaurant", (528500, 5063000), run)
     # An OSM relation and independent reviewed trail annotation both describe
@@ -273,8 +339,15 @@ def exercise(conn, registry, run):
     candidates = []
     for char, (start, sequence, shape) in paths.items():
         target = (
-            waypoints(conn, "peak" if char == "summit_2h" else "venue")[0]
-            if char in ("summit_2h", "nature_to_restaurant")
+            waypoints(
+                conn,
+                (
+                    "family_highlights"
+                    if char == "family_1h"
+                    else "peak" if char == "summit_2h" else "venue"
+                ),
+            )[0]
+            if char != "bike_1h"
             else None
         )
         row = build_candidate(
@@ -297,6 +370,20 @@ def exercise(conn, registry, run):
             ],
         )
         candidates.append(row)
+    from catalogue.family_search import candidates as family_candidates
+
+    produced = list(
+        family_candidates(
+            conn,
+            paths["family_1h"][0],
+            "family_1h",
+            registry["characters"]["family_1h"],
+            registry,
+        )
+    )
+    fallback = [r for r in produced if r["document"]["shape"] == "out_and_back"]
+    assert fallback and fallback[0]["document"]["catalogue"]["loop_search"]["bounded"]
+    assert fallback[0]["facts"]["nature_share_lower"] > 0.99
     assert persist(conn, candidates, run) == {"unchanged": 0, "needs_review": 4}
     decisions = []
     for row in latest(conn):
@@ -476,6 +563,33 @@ def exercise(conn, registry, run):
         ).fetchone()[0]
         == 3
     )
+    # A scoring/configuration version cannot silently resurrect a rejected itinerary.
+    rejected = {
+        **decision(new, new_a),
+        "decision": "rejected",
+        "note": "Fictional rejection retained across versions",
+    }
+    review(
+        conn,
+        {"reviewer": REVIEWER, "reviewed_at": WHEN, "decisions": [rejected]},
+        registry,
+    )
+    prior_events = conn.execute(
+        "SELECT count(*) FROM catalogue.character_review"
+    ).fetchone()[0]
+    revised = {**changed, "facts": {**changed["facts"], "fixture_revision": 2}}
+    persist(conn, [revised], run, complete_build=False)
+    latest_family = next(r for r in latest(conn) if r["route_id"] == old["route_id"])
+    family_a = next(
+        a
+        for a in current_assessments(conn, old["route_id"], latest_family["version"])
+        if a["character_id"] == "family_1h"
+    )
+    assert family_a["review_status"] == "rejected"
+    assert (
+        conn.execute("SELECT count(*) FROM catalogue.character_review").fetchone()[0]
+        == prior_events
+    )
     exercise_admin(conn, registry, starts)
     return {
         "preset_save_and_reassessment": True,
@@ -487,6 +601,9 @@ def exercise(conn, registry, run):
         "unchanged_approval_preserved": True,
         "stale_review_rejected": True,
         "hard_failure_blocked": True,
+        "countryside_unions_and_paving": True,
+        "family_loop_fallback_executed": True,
+        "rejection_survives_new_version": True,
     }
 
 
@@ -556,6 +673,31 @@ def exercise_admin(conn, registry, starts):
                 selected["route_id"]
             ]
             assert not filtered["has_more"]
+            rejected_family = next(
+                r for r in baseline if r["character_id"] == "family_1h"
+            )
+            rejected_page = client.get(
+                "/api/candidates",
+                params={
+                    "start": rejected_family["start_id"],
+                    "character": "family_1h",
+                    "queue": "rejected",
+                },
+            ).json()
+            assert len(rejected_page["candidates"]) == 1
+            assert any(
+                a.get("review_notes")
+                for a in rejected_page["candidates"][0]["assessments"]
+            )
+            pending = client.get(
+                "/api/candidates",
+                params={
+                    "start": rejected_family["start_id"],
+                    "character": "family_1h",
+                    "queue": "incompatible",
+                },
+            ).json()
+            assert pending["candidates"] == []
             coverage = client.get("/api/coverage").json()
             for cell in coverage["cells"]:
                 relevant = [

@@ -30,11 +30,12 @@ export function createSetup({api, el, text, announce, load}) {
   function approvalState() {
     const button = el('feasibility-approve');
     if (!button || !report) return;
-    const blocked = report.cells.some(c => c.blockers.includes('Start access awaits review'));
+    const contextMissing=report.family_context?.status==='missing';
+    const blocked = contextMissing||report.cells.some(c => c.blockers.includes('Start access awaits review'));
     const mismatch = presets.content_hash !== report.registry_hash;
     button.disabled = mismatch || blocked || dirty() || report.review_status === 'approved';
     button.textContent = report.review_status === 'approved' ? 'Feasibility approval saved' : 'Approve this exact feasibility report';
-    el('feasibility-help').textContent = mismatch ? 'Saved presets changed in another session. Reload this page to inspect them before approval.' : report.review_status === 'approved' && !dirty() ? 'Next: run ./infra/parco.ps1 build to generate candidates for route review. No routes have been published.' : dirty() ? 'Preview and save your preset edits before approving feasibility.' : blocked ?
+    el('feasibility-help').textContent = mismatch ? 'Saved presets changed in another session. Reload this page to inspect them before approval.' : report.review_status === 'approved' && !dirty() ? (presets.registry.characters.family_1h?.countryside?'Next: run ./infra/parco.ps1 family-pilot for the four reviewed starts. Expand only after pilot quality is accepted.':'Next: run ./infra/parco.ps1 build to generate candidates for route review. No routes have been published.') : dirty() ? 'Preview and save your preset edits before approving feasibility.' : contextMissing ? 'Prepare the current countryside context and refresh this report before approval.' : blocked ?
       'Finish the pending start reviews before approving feasibility.' :
       'This approves the search settings and data report. Individual routes still need evidence and approval.';
   }
@@ -76,6 +77,7 @@ export function createSetup({api, el, text, announce, load}) {
       table.append(row);
     }
     panel.append(table);
+    if(data.family_search){const search=data.family_search;const details=document.createElement('details');details.append(text('summary','Family search results for this preset'));if(search.status==='not_run')details.append(text('p','No family search has run for this preset. Existing route versions may use earlier rules. Review the current feasibility report before running the pilot.'));else for(const [start,body] of Object.entries(search.starts))details.append(text('h4',start),text('p',body.explanation),text('pre',JSON.stringify(body,null,2)));panel.append(details)}
   }
   function renderPresets() {
     const panel = el('presets'); panel.replaceChildren(); inputs = []; preview = null;
@@ -137,6 +139,7 @@ export function createSetup({api, el, text, announce, load}) {
     try {
       report = await api('/api/feasibility'); panel.replaceChildren();
       panel.append(text('p','Search readiness is derived from the saved preset and network. “Possible” means the search can try; it does not promise that matching routes exist.'));
+      if(report.family_context){const c=report.family_context;panel.append(text('p',c.status==='ready'?`Countryside context ready: ${c.green_km_lower.toFixed(1)} km of measured green-space network; ${c.unknown_context_km.toFixed(1)} km with unknown land context. Green/street coverage is separate from paving.`:'Countryside context is not ready: '+c.reason));const rules=report.cells.find(row=>row.character_id==='family_1h')?.rules||[];const value=field=>rules.find(r=>r.field===field)?.value;panel.append(text('p',`Family rules: at least ${100*value('nature_share_lower')}% green space; street walking at most both ${100*value('street_share_upper')}% and ${value('street_length_upper_m')} m total; loops first, then only highlighted out-and-backs.`))}
       const state = text('p',''); state.id = 'feasibility-notice'; state.setAttribute('role','status'); panel.append(state);
       const table = document.createElement('table'), header = document.createElement('tr'); ['Start','Character','Estimated time','Candidate search','Evidence / blockers'].forEach(v => header.append(text('th',v))); table.append(header);
       for (const cell of report.cells) {

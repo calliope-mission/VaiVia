@@ -29,11 +29,10 @@ from vaivia_routes.catalogue import (  # noqa: E402
     configuration_hash,
     content_hash,
     estimated_minutes,
-    load_registry,
 )  # noqa: E402
 from vaivia_routes.catalogue_projection import public_payload  # noqa: E402
 
-from evals.fixtures import build_fixture  # noqa: E402
+from evals.fixtures import build_fixture, fixture_registry  # noqa: E402
 
 
 def isolated_admin():
@@ -200,7 +199,7 @@ def create(args):
             )
             role_created = True
         fixture = build_fixture()
-        registry = load_registry(ROOT / "data/parco_dei_colli/characters.yaml")
+        registry = fixture_registry()
         starts = {
             "start_points": list(
                 {r["start"]["id"]: r["start"] for r in fixture["records"]}.values()

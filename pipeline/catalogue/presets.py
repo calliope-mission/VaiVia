@@ -69,6 +69,9 @@ def fields(registry: dict) -> list[dict]:
             grade = "rank" in name
             maximum = 6 if grade else 1 if scale == 0.01 else None
             label = {
+                "nature_share_lower": "green space (measured lower bound)",
+                "street_share_upper": "street walking (possible upper bound)",
+                "street_length_upper_m": "total street walking (possible upper bound)",
                 "distance_m": "distance",
                 "ascent_m": "ascent",
                 "sac_max_rank": "walking grade (T1 to T6)",

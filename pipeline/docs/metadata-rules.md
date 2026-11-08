@@ -661,3 +661,24 @@ Review coverage reads compact current-assessment counts. Candidate listing filte
 and pages stable route IDs before loading geometry, segment snapshots and rule
 evidence; a default page contains at most 20 routes. All selection values remain
 bound parameters, and review decisions still bind the exact version/hash.
+
+
+Countryside context is an immutable derived release keyed by the approved network,
+pinned layer/source fingerprint and classification definition. It never rewrites
+network geometry or the original review. Subdivide large land-cover polygons
+before spatial joins. Project clipped pieces to ordered source-line intervals,
+union those intervals and partition green/street/unknown lengths in one dimension;
+subtracting near-coincident clipped lines with floating-point coordinates can
+otherwise count the same metres twice. Ambiguous closed/self-crossing projections
+remain unknown. Green plus known street plus unknown cannot exceed source length.
+Unknown context does not become zero exposure or positive green evidence.
+
+Family costs guide search with the configured child pace, while complete-route
+section times remain authoritative. Loops are searched before highlighted
+out-and-backs; raw diagnostic failures do not become promising matches. Partial
+pilot persistence must use `complete_build=False`. A rejection is carried as a
+negative review status across versions of the same route/character without adding
+or rewriting any human review event. Pending result queues exclude rejected and
+withdrawn assessments. Current-preset search diagnostics belong in build counts,
+not the hashed feasibility input report, so a completed search cannot invalidate
+its own prior approval.

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('up','auth','fetch','network','resume-network','build','review','publish','check','serve-review','admin','feasibility','check-reviewed','eval')]
+    [ValidateSet('up','auth','fetch','network','resume-network','build','review','publish','check','serve-review','admin','feasibility','check-reviewed','eval','family-context','family-pilot')]
     [string]$Action,
     [string]$DecisionFile,
     [string]$CacheDir
@@ -58,12 +58,15 @@ if ($Action -eq 'up') {
         } else {
             $argsList = @('-m','catalogue.build','--territory','parco_dei_colli')
             switch ($Action) {
+                'family-context' { $argsList += '--prepare-family-context' }
+                'family-pilot' { $argsList += '--family-pilot' }
                 'network' { $argsList += '--prepare-network' }
                 'resume-network' { $argsList += '--resume-network' }
                 'review' { if (-not $DecisionFile) { throw '-DecisionFile is required.' }; $argsList += @('--review-network',$DecisionFile,'--review-only') }
                 'publish' { if (-not $DecisionFile) { throw '-DecisionFile is required.' }; $argsList += @('--decisions',$DecisionFile,'--publish') }
             }
-            & uv run python @argsList
+            if ($Action -in @('family-context','family-pilot')) { & uv run --group integration python @argsList }
+            else { & uv run python @argsList }
         }
     } finally { Pop-Location }
 }

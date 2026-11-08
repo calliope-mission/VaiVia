@@ -136,6 +136,20 @@ def latest(conn, *, route_ids: list[str] | None = None) -> list[dict]:
         return cur.fetchall()
 
 
+def latest_family_search(conn, registry_hash: str) -> dict:
+    row = conn.execute(
+        """SELECT run_id,counts->'family_search' FROM provenance.build_run
+        WHERE stage='catalogue' AND parameters->>'registry_hash'=%s AND counts ? 'family_search'
+        ORDER BY started_at DESC,run_id DESC LIMIT 1""",
+        (registry_hash,),
+    ).fetchone()
+    return (
+        {"status": "complete", "run_id": row[0], "starts": row[1]}
+        if row
+        else {"status": "not_run", "starts": {}}
+    )
+
+
 def coverage_counts(conn) -> dict[tuple[str, str], dict[str, int]]:
     """Coverage needs counts, never geometry, segment snapshots or rule bodies."""
     rows = conn.execute(
@@ -186,6 +200,10 @@ def candidate_ids(
             )
             assessment_filters.append(column + "=%s")
             parameters.append(queue)
+            if queue in ("compatible", "incompatible", "evidence_needed"):
+                assessment_filters.append(
+                    "a.review_status NOT IN ('rejected','withdrawn')"
+                )
         filters.append(
             "EXISTS(SELECT 1 FROM catalogue.route_assessment a WHERE "
             + " AND ".join(assessment_filters)

@@ -58,20 +58,22 @@ Saving changes invalidates the previous feasibility report; affected existing
 route assessments are withdrawn and queued for reassessment. No route is approved,
 generated or published by this action. Required access/evidence checks remain fixed.
 The underlying file is [characters.yaml](../data/parco_dei_colli/characters.yaml).
-The saved owner revision `admin-4e412821227e` (Oscar Arroyo Vega, 8 November 2026)
-retains the reviewed revision 3 protections with these tuned numeric bounds:
+The owner numeric tuning from `admin-4e412821227e` remains in force. The approved
+`family-countryside-v1` revision adds hard countryside requirements to the family
+character; it needs a new exact feasibility review before the pilot.
 
 | Character | Estimated moving time | Principal hard limits |
 |---|---|---|
-| family_1h | 45-75 min at child pace | Independent walkers about 5-8; max 4 km, 100 m ascent, T1, 15% over 50 m; no exposure. |
+| family_1h | 45-75 min at child pace | Independent walkers about 5-8; max 4 km, 100 m ascent, T1, 15% over 50 m; no exposure; green space ≥70%; street walking ≤20% and ≤400 m total. |
 | bike_1h | 45-80 min | Unassisted recreational MTB; legal access and park-rule evidence; loop, MTB grade max 1, gradient max 20% over 50 m. |
 | summit_2h | 95-140 min including return | Reaches a mapped peak; T2 maximum; loop or out-and-back. |
 | nature_to_restaurant | 30-60 min outbound | Possible asphalt max 30% outbound; connected venue access within 50 m; T2 and no exposure; independently measured legal return. |
 
 The owner also raised the maximum search attempts per start/character to 500.
 These character settings do not relax an explicit user request such as "no asphalt".
-The saved feasibility decision and its exact hashes are in
+The earlier feasibility decision and its exact hashes are archived in
 [the owner review export](../data/parco_dei_colli/feasibility-review.oscar-2026-11-08.json).
+It does not approve the new countryside configuration.
 All twelve start accesses are approved; Monterosso uses the selected northeast
 end of Via Bassani. No start or feasibility approval is a route approval.
 
@@ -116,15 +118,63 @@ Future characters can reuse the registered facts, predicates, pace models and
 segment aggregates through configuration. A new measurement or routing algorithm
 still needs implementation and review.
 
-The first owner-approved input build (8 November 2026) retained **194 review
-candidates** across all twelve starts. Seven family candidates have no measured
-hard failures and need evidence: Via Maresana 2, Sorisole 2, Valtesse 2 and
-Valverde 1. The other 187 have measured hard failures. None is approved.
-Start with **Character: family_1h** and **Queue: Evidence needed**. Inspect maps,
-profiles and unknown rules; add supported segment attestations where appropriate.
-Use **Hard failures** to inspect measured violations and mark **needs change** or
-**rejected** with a note. Approval remains disabled until every rule passes.
-`0 approved / 3 target` therefore remains correct after this draft build.
+The first build retained 194 drafts. The owner rejected all seven family drafts
+that had passed the former measured limits. Their seven rejections and eight
+review events remain saved. **Evidence needed** now excludes rejected assessments;
+choose **family_1h → Rejected** to inspect their notes. The empty pending queue
+does not mean those decisions were lost.
+
+### Countryside family pilot
+
+Run from the repository root:
+
+```powershell
+./infra/parco.ps1 family-context
+./infra/parco.ps1 feasibility
+./infra/parco.ps1 admin
+```
+
+The context command derives a separate immutable measurement release from the
+existing adopted land-cover/forest data and OSM tags. It does not rebuild the
+network or change the approved start points. Large polygons are subdivided for
+measurement. Overlapping green areas are unioned, then measured as disjoint
+intervals along each original line: green, street, other and unknown lengths
+cannot be double-counted. Unknown land context cannot count as proved green.
+
+Green space includes mapped woodland, meadow and DUSAF parks/green areas. Street
+exposure is separate from paving. Roads, sidewalks and conservative 10 m
+same-level roadside corridors count toward street exposure. Independent paved
+park paths are allowed. Service/unclassified ways explicitly closed to motor
+vehicles can count as green paths inside mapped green space; their non-green
+parts still count as street. Corridor classification is not a traffic or safety
+guarantee. Crossings count toward street metres and remain separately identified.
+Context totals cover the original full source extract; candidate routing still
+uses the approved park/access-buffer domain. They do not expand the territory.
+
+After inspecting the new preset and measured context, enter your reviewer name
+and approve the exact updated feasibility report in the console. Then run:
+
+```powershell
+./infra/parco.ps1 family-pilot
+```
+
+This searches **Via Maresana, Sorisole, Valtesse and Valverde** for `family_1h`
+only, with up to two promising candidates per start and a small separate diagnostic
+queue. It preserves other routes and review history. The existing attempt budget
+bounds the search; green anchors and estimated child time guide it. Qualifying
+loops are preferred. An out-and-back requires a reached, named mapped highlight
+and is offered only after no qualifying loop was found in that bounded search.
+No result is preferable to a street-heavy substitute. Family search results in
+**Coverage** report attempts, limiting rules and no-match outcomes for the current
+preset. Full catalogue expansion waits for owner acceptance of pilot quality.
+
+Select **family_1h → Evidence needed** for promising new candidates after the pilot.
+Their green-space lower bound, possible street metres/share and route shape are
+shown above the selected character's assessment. Other character assessments are
+collapsed separately. Maps show derived green/street sections; rule clicks
+highlight the relevant source segments and profile intervals. Earlier versions
+are labelled when their assessments use an older preset, and cannot be approved.
+`0 approved / 3 target` remains correct until genuine route/character approval.
 
 In the console, choose a coverage cell or the start/character/queue selectors.
 Expand a character assessment to inspect every threshold, actual value, margin,
@@ -142,6 +192,11 @@ A route keeps its original creation character while other characters require
 separate approval. Unchanged rebuilds keep IDs, versions and approvals. Changed
 facts, evidence, geometry or rules return the affected versions to review; an old
 review cannot restore a superseded version.
+A rejection remains effective for the same itinerary and character across
+configuration/scoring revisions. Its original reviewer, date and note remain in
+the review history; changed scoring does not silently resubmit it. **Export
+decisions from this tab** downloads only decisions made in the current tab and
+is disabled when there are none. Saved database notes are still shown after reload.
 
 For missing segment evidence, use **Add segment attestation**, selecting covered
 segment hashes, evidence basis, the claim JSON and a note. Known restrictions
@@ -263,6 +318,11 @@ real query execution, PostGIS hydration and cards without paid calls using:
 ```powershell
 uv run python -m scripts.check_catalogue_eval_runtime --runtime PATH_TO_RUNTIME_JSON
 ```
+
+The fictional benchmark uses the frozen
+`backend/fixtures/catalogue-registry.synthetic.yaml`, independently of territorial
+preset edits. Its checksum is included in each frozen evaluation manifest. Real
+serving continues to use the registry of its approved release.
 
 This is scripted-author integration evidence, not LLM accuracy. Remove only its
 owned services with `prepare_catalogue_eval.py --cleanup PATH_TO_RUNTIME_JSON`

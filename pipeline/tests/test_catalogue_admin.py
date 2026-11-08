@@ -22,6 +22,9 @@ def no_connection():
 def client(monkeypatch, tmp_path):
     monkeypatch.setattr(admin, "latest", lambda *_args, **_kwargs: [])
     monkeypatch.setattr(admin, "coverage_counts", lambda _: {})
+    monkeypatch.setattr(
+        admin, "latest_family_search", lambda *_: {"status": "not_run", "starts": {}}
+    )
     monkeypatch.setattr(admin, "candidate_ids", lambda *_args, **_kwargs: [])
     starts = admin.read_yaml(admin.DATA / "start_points.yaml")
     pending = {"monterosso", "sorisole", "torre_boldone", "alzano_lombardo"}
@@ -78,7 +81,7 @@ def test_page_explains_no_direct_publication(client):
     assert "Approval never publishes directly" in html
     assert "fixture-only-nonce" in html
     assert "__TOKEN__" not in html
-    assert "Compatibility" in html and "Save attestation" in html
+    assert "Other character assessments" in html and "Save attestation" in html
 
 
 @pytest.mark.parametrize("query", ["offset=-1", "limit=0", "limit=21"])

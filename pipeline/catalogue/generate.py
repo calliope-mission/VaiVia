@@ -188,8 +188,12 @@ def nearest(conn, lon: float, lat: float) -> int:
 
 def waypoints(conn, kind: str) -> list[dict]:
     types = (
-        ["playground", "drinking_water"]
-        if kind == "family"
+        [
+            "playground",
+            "drinking_water",
+            *(["viewpoint"] if kind == "family_highlights" else []),
+        ]
+        if kind in ("family", "family_highlights")
         else ["restaurant", "cafe", "agriturismo", "hut"]
     )
     if kind == "peak":
@@ -260,6 +264,11 @@ def waypoints(conn, kind: str) -> list[dict]:
 
 
 def candidates(conn, start: dict, key: str, spec: dict, registry: dict):
+    if spec.get("countryside"):
+        from catalogue.family_search import candidates as family_candidates
+
+        yield from family_candidates(conn, start, key, spec, registry)
+        return
     vertex = int(start["network_vertex"])
     lon, lat = start["coordinates"]
     activity = spec["activity"]
@@ -713,6 +722,22 @@ def build_candidate(
             )
         ),
     }
+    from catalogue.countryside import measure_route
+
+    context_facts, context_evidence = measure_route(conn, sequence, segments, registry)
+    facts.update(context_facts)
+    if registry.get("characters", {}).get("family_1h", {}).get("countryside"):
+        facts["out_and_back_highlight_verified"] = shape == "loop" or bool(
+            shape == "out_and_back"
+            and destination
+            and destination.get("name")
+            and destination.get("kind") in ("playground", "drinking_water", "viewpoint")
+            and destination.get("offset_m", float("inf")) <= 1
+            and any(
+                destination["vertex"] in (edge.start_vertex, edge.end_vertex)
+                for edge in walked
+            )
+        )
     if registry.get("schema_version", 1) >= 2 and complete:
         for window in (20, 50):
             windows = gradient_windows(profiles, window)
@@ -732,6 +757,7 @@ def build_candidate(
         for field in facts
         if field not in ("bike_samples", "walk_sections", "rule_evidence")
     }
+    facts["rule_evidence"].update(context_evidence)
     if registry.get("schema_version", 1) >= 2 and complete:
         for rule in spec["rules"]:
             if rule["field"] != "rolling_50m_gradient_max":
@@ -1092,6 +1118,11 @@ def build_candidate(
                     for field in combined
                 }
                 combined.update(surface_facts(combined_surface))
+                whole_context, whole_evidence = measure_route(
+                    conn, sequence + back, segments + returned["segments"], registry
+                )
+                combined.update(whole_context)
+                combined["rule_evidence"].update(whole_evidence)
                 facts["itinerary_facts"] = combined
     if registry.get("schema_version", 1) >= 2:
         role = "outbound" if shape == "one_way" else "whole"
@@ -1151,7 +1182,9 @@ def build_candidate(
     }
 
 
-def select_distinct(rows: list[dict], maximum: int, overlap: float) -> list[dict]:
+def select_distinct(
+    rows: list[dict], maximum: int, overlap: float, *, sort_key=None
+) -> list[dict]:
     from pyproj import Transformer
     from shapely.geometry import shape as geometry_shape
     from shapely.ops import transform, unary_union
@@ -1159,7 +1192,7 @@ def select_distinct(rows: list[dict], maximum: int, overlap: float) -> list[dict
     project = Transformer.from_crs(4326, 32632, always_xy=True).transform
     kept = []
     grounds = {}
-    for row in sorted(rows, key=lambda r: (-r["score"], r["route_id"])):
+    for row in sorted(rows, key=sort_key or (lambda r: (-r["score"], r["route_id"]))):
         ground = unary_union(
             [
                 transform(project, geometry_shape(g))
@@ -1187,7 +1220,15 @@ def select_distinct(rows: list[dict], maximum: int, overlap: float) -> list[dict
     return kept
 
 
-def generate(conn, starts: dict, registry: dict) -> tuple[list[dict], dict]:
+def generate(
+    conn,
+    starts: dict,
+    registry: dict,
+    *,
+    start_ids=None,
+    character_ids=None,
+    review_limit=None,
+) -> tuple[list[dict], dict]:
     # A generic spatial plan reparses the bound GeoJSON for each POI. Custom
     # plans fold that constant once and retain exactly the same distance test.
     conn.execute("SET LOCAL plan_cache_mode='force_custom_plan'")
@@ -1240,12 +1281,27 @@ def generate(conn, starts: dict, registry: dict) -> tuple[list[dict], dict]:
     if registry.get("schema_version", 1) >= 2:
         for old in previous.values():
             if (
+                start_ids
+                and old["start_id"] not in start_ids
+                or character_ids
+                and old["character_id"] not in character_ids
+            ):
+                continue
+            if (
                 old["status"] == "approved"
                 and old["document"].get("schema_version") == "3.1"
             ):
                 result.append(rebuild_candidate(conn, old, registry))
+    if start_ids and not set(start_ids) <= {s["id"] for s in starts["start_points"]}:
+        raise ValueError("Unknown pilot start")
+    if character_ids and not set(character_ids) <= set(registry["characters"]):
+        raise ValueError("Unknown pilot character")
     for start in starts["start_points"]:
+        if start_ids and start["id"] not in start_ids:
+            continue
         for key, spec in registry["characters"].items():
+            if character_ids and key not in character_ids:
+                continue
             pool = {}
             for candidate in candidates(conn, start, key, spec, registry):
                 counts.update(candidate["checks"] or ["passed"])
@@ -1276,11 +1332,22 @@ def generate(conn, starts: dict, registry: dict) -> tuple[list[dict], dict]:
                 ]
                 queues = [eligible or pending]
             kept = {}
+            sort_key = None
+            if spec.get("countryside"):
+                from catalogue.family_search import promising, rank
+
+                sort_key = rank
+                queues = [
+                    [c for c in pool.values() if promising(c, registry)],
+                    [c for c in pool.values() if not promising(c, registry)][:20],
+                ]
             for queue in queues:
                 for candidate in select_distinct(
                     queue,
-                    registry["defaults"]["keep_per_start_character"]["maximum"],
+                    review_limit
+                    or registry["defaults"]["keep_per_start_character"]["maximum"],
                     registry["defaults"]["maximum_shared_length_fraction"],
+                    sort_key=sort_key,
                 ):
                     kept.setdefault(candidate["route_id"], candidate)
             for candidate in kept.values():
@@ -1296,4 +1363,16 @@ def generate(conn, starts: dict, registry: dict) -> tuple[list[dict], dict]:
     unique = {}
     for candidate in result:
         unique.setdefault(candidate["route_id"], candidate)
-    return list(unique.values()), dict(counts)
+    summary = dict(counts)
+    if (
+        conn.execute(
+            "SELECT to_regclass('pg_temp.family_search_diagnostics')"
+        ).fetchone()[0]
+        is not None
+    ):
+        summary["family_search"] = dict(
+            conn.execute(
+                "SELECT start_id,body FROM pg_temp.family_search_diagnostics ORDER BY start_id"
+            ).fetchall()
+        )
+    return list(unique.values()), summary

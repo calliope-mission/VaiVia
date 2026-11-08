@@ -36,6 +36,8 @@ class Store:
         self.writes = []
 
     def execute(self, query, params=()):
+        if "to_regclass('catalogue.context_run')" in query:
+            return Result((None,))
         if "SELECT network_hash,report" in query:
             return Result(("fixture-network", {"totals": {}, "km_by_category": {}}))
         if "SELECT count(*)" in query:
@@ -64,6 +66,10 @@ def setup(tmp_path, monkeypatch):
     from catalogue import admin, generate
 
     store = Store()
+    monkeypatch.setattr(
+        "catalogue.countryside.current",
+        lambda *_: {"status": "ready", "context_id": "synthetic-context-only"},
+    )
     reg = load_registry(DATA / "characters.yaml")
     starts = read_yaml(DATA / "start_points.yaml")
     for start in starts["start_points"]:
@@ -251,3 +257,25 @@ def test_search_targets_do_not_withdraw_unchanged_character_approvals(setup):
     )
     assert result["affected_characters"] == []
     assert result["feasibility_review_required"] is True
+
+
+def test_missing_countryside_context_cannot_be_approved(setup, monkeypatch):
+    client, store, _reg, _starts, _path = setup
+    monkeypatch.setattr(
+        "catalogue.countryside.current",
+        lambda *_: {"status": "missing", "reason": "No context prepared"},
+    )
+    body = client.get("/api/feasibility").json()
+    response = client.post(
+        "/api/feasibility-decisions",
+        headers=HEADERS,
+        json={
+            "decision": "approved",
+            "content_hash": body["content_hash"],
+            "reviewer": "Fixture reviewer",
+            "reviewed_at": WHEN,
+        },
+    )
+    assert response.status_code == 422
+    assert "countryside context" in response.json()["detail"]
+    assert store.reviews == {}

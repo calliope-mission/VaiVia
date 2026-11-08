@@ -104,6 +104,7 @@ def validated_assessment(value: dict, registry: dict) -> dict:
         "conditionals_resolved",
         "barriers_resolved",
         "park_cycling_rules_verified",
+        "street_crossing_verified",
     }
     ranks = {"sac_max_rank": (1, 6), "mtb_max_rank": (0, 6)}
     derived = registry.get("segment_aggregates", {})

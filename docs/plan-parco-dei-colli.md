@@ -1,7 +1,7 @@
 ---
 status: active
 step: product
-next: Review the seven evidence-needed candidates and generator failures; collect territorial attestations and measured calibration before route approval and publication.
+next: Validate the countryside revision and present the measured feasibility report for owner review before the four-start family pilot.
 ---
 
 # Parco dei Colli di Bergamo — approved plan
@@ -431,3 +431,61 @@ stale-review rejection and publication gates. The real catalogue was read-only
 during these checks. No route was approved and no release was published.
 The 48 generation searches are not 48 live English-query acceptance tests;
 question coverage and latency still require a genuinely approved serving release.
+
+
+## Approved countryside family revision — 2026-11-08
+
+The owner rejected all seven family candidates (eight saved review events).
+Approved revision: paved park paths are allowed; whole-outing green share at least
+70%; street walking at most both 20% and 400 m; street walking is short access,
+with crossings identified separately; loops first, out-and-back only after no
+qualifying loop was found and with a mapped worthwhile highlight. Keep the
+existing child time, ascent, distance, difficulty, exposure and gradient limits.
+
+- [x] Add a versioned, provenance-bearing countryside context without changing approved network geometry or starts.
+- [x] Measure green unions and street exposure independently of paving; unknown context cannot prove compliance.
+- [x] Add the approved family hard rules and deterministic green-anchor/loop-first search within the existing attempt budget.
+- [x] Preserve rejection history across versions and hide rejected routes from pending evidence queues.
+- [x] Show the selected character first and concise countryside metrics in the console.
+- [x] Validate unit, disposable PostGIS and browser scenarios; prepare the updated feasibility report.
+- [ ] Owner reviews the new feasibility report before the family-only pilot at Via Maresana, Sorisole, Valtesse and Valverde (up to two promising candidates per start).
+- [ ] Owner accepts pilot quality before expansion. No automatic route approval or publication.
+
+Implementation notes: new context tables are additive in migration 0019. Adopted
+DUSAF woodland/meadow/parks and forest polygons are subdivided and unioned, then
+projected into disjoint source-line intervals; actual-data validation identified
+floating overlay subtraction as unsuitable for these length budgets. Street
+corridors use a conservative same-level 10 m buffer, with explicit motor-vehicle
+prohibition respected for service/unclassified park ways. Old prototypes remain
+immutable but do not match the current measurement definition. All seven rejected
+routes are regression negatives. The real network/start/review snapshot is checked
+before and after context preparation. No pilot generation runs before the new
+exact feasibility approval; no approval is manufactured from plan acceptance.
+
+
+Validation for this revision: 310 pipeline, 162 shared (one optional skip), 532
+backend and 128 frontend unit tests pass; lint, type checking and the production
+frontend build pass. Eight synthetic admin browser scenarios and a read-only
+browser check against the actual catalogue pass. Owned disposable PostGIS checks
+exercise countryside classification, loop/fallback routing, review persistence
+and publication gates without creating real approvals. All seven owner-rejected
+routes fail the new family rules when remeasured against the current context.
+The reviewed ontology documents, fixture, gold cases and reference evaluator are
+unchanged. The query-builder synthetic benchmark now pins its own preset registry,
+separate from territorial tuning, and includes that file in frozen source hashes.
+
+Prepared context: `context-4a98482d2b87c597a169b20c`, 38,866 original segments;
+559.844 km of proved green context, 1,589.710 km of known street context and
+3.311 km unknown, over the complete 2,405.851 km source extract. These are context
+measurement totals, not park-only route coverage or an expanded routing area.
+The park/buffer domain and all twelve approved starts remain unchanged.
+
+The new feasibility hash is
+`cc6d46949dbe1782996d8dd33a869b87cd570ae2b0178e35c0480c6c4a764530`.
+It is `needs_review`; the earlier owner approval does not apply. The real database
+still contains 194 draft route versions, seven family rejections and eight human
+review events, with zero approved routes/assessments. The pending family evidence
+queue is empty because its seven former candidates were rejected. Next: owner
+reviews the updated report at the existing local console, then the gated
+four-start pilot can run. No real pilot, release, deployment or main-branch change
+was performed for this revision.

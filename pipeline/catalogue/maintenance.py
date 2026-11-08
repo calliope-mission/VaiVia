@@ -58,8 +58,9 @@ def rebuild_candidate(conn, row: dict, registry: dict, sequence=None) -> dict:
                 "peak"
                 if destination["kind"] == "peak"
                 else (
-                    "family"
-                    if destination["kind"] in ("playground", "drinking_water")
+                    "family_highlights"
+                    if destination["kind"]
+                    in ("playground", "drinking_water", "viewpoint")
                     else "venue"
                 )
             ),
