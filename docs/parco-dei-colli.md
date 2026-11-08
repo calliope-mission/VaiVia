@@ -1,9 +1,14 @@
 # Parco dei Colli: local catalogue operation
 
-Implementation lives on `parco-dei-colli`. Production configuration, `main`, and
-vaivia.dev have not been deployed or changed. The reviewed design inputs remain
-unchanged under [parco-dei-colli/](parco-dei-colli/). The decision rule is committed
-in [the evaluation pre-registration](adr/query-builder-preregistration.md).
+The catalogue runs in isolated local services and must be enabled explicitly.
+The default application path remains `ROUTE_MODE=pack`; releasing this software
+to `main` does not activate a territorial catalogue. Cloudflare Pages builds the
+frontend from `main` automatically. Backend deployment and catalogue publication
+are separate steps in their runbooks.
+
+The reviewed design inputs remain unchanged under
+[parco-dei-colli/](parco-dei-colli/). The decision rule is committed in
+[the evaluation pre-registration](adr/query-builder-preregistration.md).
 
 ## Review the starts and character settings
 
