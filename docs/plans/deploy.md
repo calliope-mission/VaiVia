@@ -1,7 +1,7 @@
 ---
 status: active
 step: deploy
-next: L4 email, when signup opens (SMTP sender verified for vaivia.dev); until then invite by hand
+next: owner adds `signup` to the auth.vaivia.dev tunnel path (Cloudflare dashboard); then L4 email so sign-ups get confirmed
 ---
 
 # Phase 9 — Deploy (ratified 2026-08-28)
@@ -68,8 +68,12 @@ backups are not optional.
   Found on the way: Pages bakes `NEXT_PUBLIC_*` in at build time, so a new
   variable needs a retried deployment (saving it starts no build); a typo
   in the tunnel hostname (`auth.vavia.dev`) left auth.vaivia.dev without DNS.
-  Open: add `signup` to the tunnel path so a sign-up attempt reaches Supabase's
-  "Signups not allowed" (the frontend now says the beta is invite-only).
+  Open: add `signup` to the tunnel path so a sign-up attempt reaches Supabase.
+  *Decided 2026-11-20 (owner):* self-signup is ON (`[auth] enable_signup = true`),
+  auto-confirmed, no email check until L4. Verified locally: a sign-up returns
+  a session at once. Public sign-ups still 404 until the tunnel path becomes
+  `^/auth/v1/(token|user|logout|settings|signup)$`. Restart recipe for a
+  `config.toml` change is in `docs/deploy.md` section 2.
 - [x] L2b `fix/pipeline-migrations-rerun` — done 2026-10-13: `migrate.py` first
   drops every plain view the chain creates (23, one `DROP VIEW IF EXISTS a, b, …`
   so Postgres orders them), then replays all files in ONE transaction; a view
@@ -122,7 +126,7 @@ backups are not optional.
     400s, then 429s, then 400 again after the block. Watch the expression
     preview: a leading space in the value (`" /auth/v1/token"`) matched
     nothing for two days.
-- [ ] L4 `feat/auth-email` (when signup opens) — an email-sending service
+- [ ] L4 `feat/auth-email` (signup is open since 2026-11-20, unverified) — an email-sending service
   (SMTP; Resend or Brevo free tier) with vaivia.dev verified as sender
   (its DNS records in Cloudflare); `[auth.email.smtp]` in `config.toml`, the
   password from the env file; signups on with email confirmation; the
