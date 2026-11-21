@@ -38,11 +38,36 @@ def main() -> None:
     parser.add_argument("--publish", action="store_true")
     parser.add_argument("--review-only", action="store_true")
     parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--prepare-family-context", action="store_true")
+    parser.add_argument("--family-pilot", action="store_true")
     parser.add_argument("--feasibility", action="store_true")
     parser.add_argument("--review-feasibility", type=Path)
     parser.add_argument("--calibration", type=Path)
     parser.add_argument("--review-calibration", type=Path)
     args = parser.parse_args()
+    if (args.family_pilot or args.prepare_family_context) and any(
+        (
+            args.prepare_network,
+            args.resume_network,
+            args.review_network,
+            args.evidence,
+            args.decisions,
+            args.publish,
+            args.review_only,
+            args.preflight,
+            args.feasibility,
+            args.review_feasibility,
+            args.calibration,
+            args.review_calibration,
+        )
+    ):
+        parser.error(
+            "Family context/pilot operations cannot be combined with other actions"
+        )
+    if args.family_pilot and args.prepare_family_context:
+        parser.error(
+            "Prepare context before reviewing feasibility and running the pilot"
+        )
     registry = load_registry(DATA / "characters.yaml")
     starts = read_yaml(DATA / "start_points.yaml")
     if args.preflight:
@@ -61,6 +86,13 @@ def main() -> None:
     from catalogue.config import load_local_environment
 
     load_local_environment()
+    if args.prepare_family_context:
+        from catalogue.countryside import prepare
+
+        with connect() as conn:
+            body = prepare(conn, registry)
+        print(json.dumps(body, indent=2))
+        return
     if args.feasibility or args.review_feasibility:
         from catalogue.feasibility import approve, report
 
@@ -174,6 +206,7 @@ def main() -> None:
                 "conditionals_resolved",
                 "barriers_resolved",
                 "park_cycling_rules_verified",
+                "street_crossing_verified",
             }
             allowed.update(registry.get("segment_aggregates", {}))
             if not payload.get("reviewer") or not payload.get("reviewed_at"):
@@ -248,8 +281,25 @@ def main() -> None:
                     ),
                 ),
             )
-            candidates, summary = generate(conn, starts, registry)
-            summary.update(store.persist(conn, candidates, run))
+            if args.family_pilot:
+                from catalogue.family_search import PILOT_STARTS
+
+                candidates, summary = generate(
+                    conn,
+                    starts,
+                    registry,
+                    start_ids=PILOT_STARTS,
+                    character_ids=["family_1h"],
+                    review_limit=2,
+                )
+                summary["pilot_starts"] = list(PILOT_STARTS)
+            else:
+                candidates, summary = generate(conn, starts, registry)
+            summary.update(
+                store.persist(
+                    conn, candidates, run, complete_build=not args.family_pilot
+                )
+            )
             conn.execute(
                 "UPDATE provenance.build_run SET finished_at=now(),counts=%s WHERE run_id=%s",
                 (Jsonb(summary), run),

@@ -20,11 +20,16 @@ from vaivia_routes.catalogue import (
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def fixture_registry() -> dict:
+    """Freeze synthetic gold separately from owner-editable territorial presets."""
+    return load_registry(ROOT / "backend/fixtures/catalogue-registry.synthetic.yaml")
+
+
 def build_fixture() -> dict:
     source = json.loads(
         (ROOT / "docs/parco-dei-colli/fixture.json").read_text(encoding="utf-8")
     )
-    registry = load_registry(ROOT / "data/parco_dei_colli/characters.yaml")
+    registry = fixture_registry()
     pois = [{**p, "types": p["labels"]} for p in source["pois"]]
     by_poi = {p["id"]: p for p in pois}
     accesses = [{**a, "poi_id": a["poi"]} for a in source["poi_accesses"]]
@@ -328,6 +333,7 @@ def build_fixture() -> dict:
     ]
     return {
         "release": release,
+        "registry": registry,
         "records": records,
         "private_facts": private_facts,
         "pois": pois,

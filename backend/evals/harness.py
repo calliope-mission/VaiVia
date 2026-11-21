@@ -16,7 +16,6 @@ import subprocess
 import time
 from pathlib import Path
 
-from vaivia_routes.catalogue import load_registry
 from vaivia_routes.catalogue_contract import SearchSpec
 
 from catalogue_query.engine import Engine
@@ -24,7 +23,7 @@ from catalogue_query.guard import CypherGuard
 from catalogue_query.model import Budget, OpenAIModel, SpendLedger
 from catalogue_query.prompts import PROMPTS
 from catalogue_query.store import FixtureStore
-from evals.fixtures import build_fixture
+from evals.fixtures import build_fixture, fixture_registry
 
 from .manifest import ROOT, Manifest, sha, source_hashes, verify
 from .scoring import aggregate, paired_statistics, score
@@ -383,13 +382,12 @@ async def execute(args):
     (output / "started.json").write_text(
         args.manifest.read_text(encoding="utf-8"), encoding="utf-8"
     )
-    registry = load_registry(ROOT / "data/parco_dei_colli/characters.yaml")
     resources = []
     try:
         if args.fixture_simulation:
             if manifest.split != "dev":
                 raise ValueError("simulation cannot consume held-out " "cases")
-            store = FixtureStore(build_fixture(), registry)
+            store = FixtureStore(build_fixture(), fixture_registry())
             model = SimulationModel()
             guard = CypherGuard(args.parser)
         else:

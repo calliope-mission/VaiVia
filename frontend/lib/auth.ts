@@ -41,7 +41,7 @@ export function friendlyAuthError(message: string): string {
     return 'Password is too short — use at least 6 characters.';
   }
   if (normalized.includes('signups not allowed')) {
-    // Closed beta: the owner creates each account (docs/plans/deploy.md L2).
+    // Only when signups are switched off again (docs/plans/deploy.md L2).
     return 'VaiVia is invite-only for now — ask for an account, then sign in.';
   }
   if (normalized.includes('rate limit') || normalized.includes('too many requests')) {

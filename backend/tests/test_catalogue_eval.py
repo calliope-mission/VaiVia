@@ -6,7 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from vaivia_routes.catalogue import load_registry
 from vaivia_routes.catalogue_contract import SearchSpec
 
 from catalogue_query.engine import Engine
@@ -18,7 +17,7 @@ from catalogue_query.model import (
     SpendLedger,
 )
 from catalogue_query.store import FixtureStore
-from evals.fixtures import build_fixture
+from evals.fixtures import build_fixture, fixture_registry
 from evals.harness import SimulationModel, run_case
 from evals.oracle_check import check
 from evals.scoring import aggregate, paired_statistics, score
@@ -182,7 +181,7 @@ async def test_quota_denial_happens_before_provider_or_reservation():
 
 
 async def test_shared_frozen_runner_uses_no_models_for_B_or_C():
-    registry = load_registry(ROOT / "data/parco_dei_colli/characters.yaml")
+    registry = fixture_registry()
     fixture = build_fixture()
     case = {
         "id": "zero-surface",
@@ -214,7 +213,7 @@ async def test_shared_frozen_runner_uses_no_models_for_B_or_C():
 
 
 async def test_deadline_after_cards_preserves_code_grounded_result():
-    registry = load_registry(ROOT / "data/parco_dei_colli/characters.yaml")
+    registry = fixture_registry()
 
     class SlowAnswer(SimulationModel):
         async def complete(self, stage, payload, schema, budget):

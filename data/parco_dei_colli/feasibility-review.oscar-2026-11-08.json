@@ -1,0 +1,88 @@
+{
+  "kind": "feasibility",
+  "decision": "approved",
+  "reviewer": "Oscar Arroyo Vega",
+  "reviewed_at": "2026-11-08T14:34:20.277000+00:00",
+  "content_hash": "81b0b2a61b4f55648cdb209980e7c88fd19fffbe14e0393df86f31003c321341",
+  "network_hash": "7e25f78ffb298af1ae2519a8bd1c4c4e54a0276cece8a528276c23ab2b9bfbde",
+  "registry_hash": "803a6619fb011cdf3ac64fe2654edcac3ab293c7f47fe2c8d043b22334ec4f34",
+  "starts_hash": "03c702c179e304fb358f54d4a4119656065f1bbcfab3429f46f5b4f17e82135f",
+  "preset_version": "admin-4e412821227e",
+  "preset_review": {
+    "reviewer": "Oscar Arroyo Vega",
+    "reviewed_at": "2026-11-08T14:33:51.335000+00:00",
+    "note": "adjusting to give some extra bound to some relaxed characters.",
+    "changes": [
+      {
+        "path": [
+          "characters",
+          "family_1h",
+          "rules",
+          1,
+          "value"
+        ],
+        "before": 3000,
+        "after": 4000
+      },
+      {
+        "path": [
+          "characters",
+          "bike_1h",
+          "duration_minutes",
+          0
+        ],
+        "before": 50,
+        "after": 45
+      },
+      {
+        "path": [
+          "characters",
+          "bike_1h",
+          "duration_minutes",
+          1
+        ],
+        "before": 70,
+        "after": 80
+      },
+      {
+        "path": [
+          "characters",
+          "summit_2h",
+          "duration_minutes",
+          0
+        ],
+        "before": 105,
+        "after": 95
+      },
+      {
+        "path": [
+          "characters",
+          "summit_2h",
+          "duration_minutes",
+          1
+        ],
+        "before": 135,
+        "after": 140
+      },
+      {
+        "path": [
+          "characters",
+          "nature_to_restaurant",
+          "rules",
+          1,
+          "value"
+        ],
+        "before": 0.2,
+        "after": 0.3
+      },
+      {
+        "path": [
+          "defaults",
+          "maximum_attempts"
+        ],
+        "before": 400,
+        "after": 500
+      }
+    ]
+  }
+}

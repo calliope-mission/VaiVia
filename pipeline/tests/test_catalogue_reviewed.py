@@ -179,3 +179,119 @@ def test_gradient_windows_use_exact_length_and_both_endpoints():
         "elevation_m": [0, 0, 0, 10, 20, 20, 20],
     }
     assert max(w["absolute_gradient"] for w in gradient_windows(dense, 50)) == 0.4
+
+
+def test_catalogue_surface_metrics_use_lengths_before_display_rounding():
+    from types import SimpleNamespace
+
+    from vaivia_routes.catalogue import surface_facts, violations
+    from vaivia_routes.document import Span, shares
+
+    from catalogue.generate import surface_distribution
+
+    lengths = dict(
+        zip(
+            (
+                "asphalt",
+                "cobblestone",
+                "concrete",
+                "grass_paver",
+                "gravel",
+                "ground",
+                "paved",
+                "paving_stones",
+                "sett",
+                "unhewn_cobblestone",
+                "unknown",
+            ),
+            (4495, 114, 11, 8, 68, 2844, 4, 625, 51, 168, 1611),
+            strict=True,
+        )
+    )
+    rounded = shares(Span(key, length) for key, length in lengths.items())
+    assert sum(rounded.values()) == pytest.approx(0.9999)
+    exact = surface_distribution(
+        [
+            SimpleNamespace(surface=key, length_m=length)
+            for key, length in lengths.items()
+        ]
+    )
+    assert sum(exact.values()) == pytest.approx(1)
+    facts = surface_facts(exact)
+    assert facts["asphalt_share"] == pytest.approx(4495 / 9999)
+    assert facts["asphalt_upper_share"] == pytest.approx(
+        (4495 + 4 + 8 + 168 + 1611) / 9999
+    )
+    near_cap = surface_distribution(
+        [
+            SimpleNamespace(surface="asphalt", length_m=200.001),
+            SimpleNamespace(surface="ground", length_m=799.999),
+        ]
+    )
+    assert exact["unknown"] > 0
+    assert violations(
+        surface_facts(near_cap),
+        [{"field": "asphalt_upper_share", "op": "max", "value": 0.2}],
+    )
+
+
+@pytest.mark.parametrize("change_evidence", [False, True])
+def test_repeated_recipes_reuse_measurements_but_refresh_changed_evidence(
+    monkeypatch, change_evidence
+):
+    import catalogue.generate as generation
+
+    class Source:
+        calls = 0
+        epoch = 0
+
+        def execute(self, *_args):
+            self.calls += 1
+            self.epoch = int(change_evidence and self.calls >= 3)
+            return self
+
+        def fetchone(self):
+            return "reviewed-network", [{"revision": self.epoch}]
+
+    source = Source()
+    built = []
+
+    def measure(*_args):
+        built.append(source.epoch)
+        return {"facts": {"revision": source.epoch}}
+
+    monkeypatch.setattr(
+        generation,
+        "waypoints",
+        lambda *_: [{"id": "venue", "vertex": 2, "coordinates": [9, 45]}],
+    )
+    monkeypatch.setattr(generation, "leg", lambda *_: [(99, True)])
+    monkeypatch.setattr(generation, "build_candidate", measure)
+    spec = {
+        "activity": "walk",
+        "duration_minutes": [30, 60],
+        "time_model": "adult_walk",
+        "rules": [
+            {"field": "shape", "op": "equals", "value": "one_way"},
+            {"field": "food_destination", "op": "equals", "value": True},
+        ],
+    }
+    registry = {
+        "defaults": {"duration_targets": 1, "bearings": 4, "maximum_attempts": 4}
+    }
+    result = list(
+        generation.candidates(
+            source,
+            {"network_vertex": 1, "coordinates": [9, 45]},
+            "nature_to_restaurant",
+            spec,
+            registry,
+        )
+    )
+    assert len(result) == 4
+    assert built == ([0, 1] if change_evidence else [0])
+    assert [row["facts"]["revision"] for row in result] == (
+        [0, 0, 1, 1] if change_evidence else [0, 0, 0, 0]
+    )
+    result[0]["facts"]["revision"] = 999
+    assert result[1]["facts"]["revision"] == 0

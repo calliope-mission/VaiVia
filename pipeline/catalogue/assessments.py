@@ -19,13 +19,23 @@ def persist_assessments(conn, row: dict, version: int, registry: dict) -> None:
             "UPDATE catalogue.route_assessment SET is_current=false,review_status='withdrawn' WHERE route_id=%s AND version=%s AND character_id=%s AND assessment_id<>%s AND is_current",
             (row["route_id"], version, character, assessment_id),
         )
+        last = conn.execute(
+            """SELECT cr.decision FROM catalogue.character_review cr
+            JOIN catalogue.route_assessment old USING(assessment_id)
+            WHERE old.route_id=%s AND old.character_id=%s
+            ORDER BY cr.reviewed_at DESC,cr.review_id DESC LIMIT 1""",
+            (row["route_id"], character),
+        ).fetchone()
+        initial_status = (
+            "rejected" if last and last[0] == "rejected" else "needs_review"
+        )
         conn.execute(
             """INSERT INTO catalogue.route_assessment(assessment_id,route_id,version,character_id,
-                     character_version,time_model_version,facts_hash,evidence_hash,result,body)
-                     VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                     character_version,time_model_version,facts_hash,evidence_hash,result,body,review_status)
+                     VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                      ON CONFLICT(assessment_id) DO UPDATE SET is_current=true,
                      review_status=CASE WHEN catalogue.route_assessment.is_current
-                     THEN catalogue.route_assessment.review_status ELSE 'needs_review' END""",
+                     THEN catalogue.route_assessment.review_status ELSE excluded.review_status END""",
             (
                 assessment_id,
                 row["route_id"],
@@ -37,6 +47,7 @@ def persist_assessments(conn, row: dict, version: int, registry: dict) -> None:
                 body["evidence_hash"],
                 body["result"],
                 Jsonb(body),
+                initial_status,
             ),
         )
     conn.execute(

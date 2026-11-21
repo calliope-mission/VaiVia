@@ -62,8 +62,9 @@ Stop: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml --en
 `main`, the named tunnel `vaivia-laptop` carries `api.vaivia.dev` to the
 gateway and `auth.vaivia.dev` to the LOCAL Supabase Auth. **Up only while the
 laptop is on and awake.** Every request still goes through the gateway's
-sign-in, rate limits and daily cost caps. Closed beta: signups are off, the
-owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
+sign-in, rate limits and daily cost caps. Open beta since 2026-11-20: anyone
+can sign up (auto-confirmed, no email check until L4). Plan:
+`docs/plans/deploy.md`, Stage 1.
 
 ### Once
 
@@ -85,7 +86,7 @@ owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
 3. **Tunnel public hostnames** (Zero Trust → Networks → Tunnels →
    `vaivia-laptop` → Public hostname), in this order:
    - `api.vaivia.dev` → `HTTP` `gateway:3001`
-   - `auth.vaivia.dev`, path `^/auth/v1/(token|user|logout|settings)$` →
+   - `auth.vaivia.dev`, path `^/auth/v1/(token|user|logout|settings|signup)$` →
      `HTTP` `supabase_kong_vaivia:8000`. Everything else on that hostname,
      `/auth/v1/admin/*` and `/rest/v1` included, falls through to the
      tunnel's catch-all 404.
@@ -94,8 +95,8 @@ owner creates each tester. Plan: `docs/plans/deploy.md`, Stage 1.
    `NEXT_PUBLIC_SUPABASE_URL=https://auth.vaivia.dev`,
    `NEXT_PUBLIC_SUPABASE_ANON_KEY` = the publishable key. Then retry the
    latest deployment: the values are baked in at build time.
-5. **Testers:** Studio (`http://127.0.0.1:54323`) → Authentication → Add user,
-   with "Auto Confirm User"; send the password by hand.
+5. **Testers:** sign up on the site. To add one by hand: Studio
+   (`http://127.0.0.1:54323`) → Authentication → Add user, "Auto Confirm User".
 
 ### Each time
 
@@ -114,11 +115,16 @@ Supabase must be up first: the overlay joins its Docker network
 Supabase **with the env file loaded** every time, or it comes back on the
 public default keys.
 
+After a `config.toml` change: `compose … stop backend gateway tunnel`,
+`supabase stop` (keeps the data), `supabase start` (env loaded), then
+`compose … up -d --force-recreate backend gateway tunnel`. The restart gives
+the network a new id, so a plain `up -d` fails with "network … not found".
+
 Stop being public: `docker compose -f infra/docker-compose.yml -f infra/compose.prod.yml -f infra/compose.laptop.yml --env-file prod.env --profile tunnel stop tunnel`.
 
 Checks after a change: `https://auth.vaivia.dev/auth/v1/admin/users` → 404;
-a sign-up from the site → refused (a 404 until `signup` is added to the tunnel
-path); Studio and Postgres
+a sign-up from the site → signed in at once (a 404 means `signup` is missing
+from the tunnel path); Studio and Postgres
 (`54323`, `54322`) are not reachable from another device. The Supabase CLI
 publishes them on every interface, so keep Windows' firewall on for public
 networks.

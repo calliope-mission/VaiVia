@@ -19,6 +19,7 @@ DATA = Path(__file__).resolve().parents[2] / "data/parco_dei_colli"
 
 def test_draft_starts_cannot_generate():
     starts = read_yaml(DATA / "start_points.yaml")
+    starts["review_status"] = "needs_review"
     with pytest.raises(ValueError, match="review required"):
         require_reviewed_starts(starts)
 

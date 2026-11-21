@@ -187,9 +187,9 @@ enable_refresh_token_rotation = true
 # Allows refresh tokens to be reused after expiry, up to the specified interval in seconds.
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
-# Allow/disallow new user signups to your project. Off: a closed beta, the owner
-# creates each tester in Studio.
-enable_signup = false
+# Allow/disallow new user signups to your project. On since 2026-11-20 (owner):
+# open self-signup, auto-confirmed, no email check until L4 brings a sender.
+enable_signup = true
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts

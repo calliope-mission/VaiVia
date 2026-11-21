@@ -643,3 +643,42 @@ printed per reason. sql/v2/0008 carries the measurement beside the column.
 ## Parco validated catalogue
 
 `catalogue.build` adds the reviewed source/start/network and route-version/release stages without changing the pack exporter. Polygon normalization records findings and before/after fixes. Native DTM nodata remains unknown. Geometry IDs exclude sampling points and run IDs; content hashes include metrics, source/evidence and character/time configuration. Only exact current reviews can approve; known hard failures cannot be waived. See [catalogue operation](../../docs/parco-dei-colli.md).
+
+Catalogue surface proportions are measured from original segment lengths with
+`math.fsum`, before card rounding. Display shares rounded to four decimals may
+sum to 0.9999 and cannot prove a hard surface cap. Unknown surfaces remain in the
+possible-asphalt upper bound; do not normalize rounded shares or add a cap margin.
+
+Offline generation and reassessment use transaction-local custom query plans so
+PostGIS folds the bound route geometry once for nearby-POI predicates. Routing
+costs, buffer membership and exact ordered core crossings are cached only in
+connection-local temporary tables. Costs retain the original multiplication order
+and prohibited directions remain negative. Repeated recipes reuse measurements
+only while the reviewed network and segment-evidence fingerprint remain current.
+These caches change neither candidate parameters nor eligibility rules.
+
+Review coverage reads compact current-assessment counts. Candidate listing filters
+and pages stable route IDs before loading geometry, segment snapshots and rule
+evidence; a default page contains at most 20 routes. All selection values remain
+bound parameters, and review decisions still bind the exact version/hash.
+
+
+Countryside context is an immutable derived release keyed by the approved network,
+pinned layer/source fingerprint and classification definition. It never rewrites
+network geometry or the original review. Subdivide large land-cover polygons
+before spatial joins. Project clipped pieces to ordered source-line intervals,
+union those intervals and partition green/street/unknown lengths in one dimension;
+subtracting near-coincident clipped lines with floating-point coordinates can
+otherwise count the same metres twice. Ambiguous closed/self-crossing projections
+remain unknown. Green plus known street plus unknown cannot exceed source length.
+Unknown context does not become zero exposure or positive green evidence.
+
+Family costs guide search with the configured child pace, while complete-route
+section times remain authoritative. Loops are searched before highlighted
+out-and-backs; raw diagnostic failures do not become promising matches. Partial
+pilot persistence must use `complete_build=False`. A rejection is carried as a
+negative review status across versions of the same route/character without adding
+or rewriting any human review event. Pending result queues exclude rejected and
+withdrawn assessments. Current-preset search diagnostics belong in build counts,
+not the hashed feasibility input report, so a completed search cannot invalidate
+its own prior approval.

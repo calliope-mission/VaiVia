@@ -18,7 +18,7 @@ token by token.
 [![Next.js](https://img.shields.io/badge/Next.js-15-black.svg)](https://nextjs.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Status:** closed beta on vaivia.dev (invite only). See [`docs/ROADMAP.md`](docs/ROADMAP.md).
+**Status:** open beta on vaivia.dev (sign up on the site). See [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ---
 

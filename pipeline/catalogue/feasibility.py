@@ -14,12 +14,15 @@ def report(conn, registry: dict, starts: dict) -> dict:
     ).fetchone()
     if not territory:
         raise ValueError("prepare and review the network first")
-    totals = conn.execute("""SELECT count(*),coalesce(sum(e.length_m),0),
-      coalesce(sum(e.length_m) FILTER(WHERE e.routable_foot),0),
-      coalesce(sum(e.length_m) FILTER(WHERE e.routable_bike),0),
-      coalesce(sum(e.length_m) FILTER(WHERE a.metrics->>'profile_complete'='true'),0),
-      coalesce(sum(e.length_m) FILTER(WHERE e.tags ? 'sac_scale'),0),
-      coalesce(sum(e.length_m) FILTER(WHERE e.tags ? 'bicycle'),0)
+    from catalogue.countryside import current
+
+    family_context = current(conn, registry)
+    totals = conn.execute("""SELECT count(*),coalesce(sum(e.length_m::numeric),0),
+      coalesce(sum(e.length_m::numeric) FILTER(WHERE e.routable_foot),0),
+      coalesce(sum(e.length_m::numeric) FILTER(WHERE e.routable_bike),0),
+      coalesce(sum(e.length_m::numeric) FILTER(WHERE a.metrics->>'profile_complete'='true'),0),
+      coalesce(sum(e.length_m::numeric) FILTER(WHERE e.tags ? 'sac_scale'),0),
+      coalesce(sum(e.length_m::numeric) FILTER(WHERE e.tags ? 'bicycle'),0)
       FROM source_map.edge e JOIN catalogue.edge_annotation a USING(edge_id)
       WHERE a.territory_id='parco_dei_colli'""").fetchone()
     from catalogue.generate import waypoints
@@ -30,8 +33,9 @@ def report(conn, registry: dict, starts: dict) -> dict:
     }
     cells = []
     for start in starts["start_points"]:
-        for key, char in registry["characters"].items():
+        for key, char in sorted(registry["characters"].items()):
             blockers = []
+            warnings = []
             if start["review_status"] != "approved":
                 blockers.append("Start access awaits review")
             if not totals[4]:
@@ -40,35 +44,50 @@ def report(conn, registry: dict, starts: dict) -> dict:
                 blockers.append("No mapped peak with connected access")
             if key == "nature_to_restaurant" and not destinations["venues"]:
                 blockers.append("No venue with a mapped connected entrance")
-            if key == "bike_1h":
+            if char.get("countryside") and (
+                not family_context or family_context["status"] != "ready"
+            ):
                 blockers.append(
-                    "Bicycle access and park rules require route-level evidence"
+                    "Prepare current countryside context before the family search"
                 )
+            if char.get("countryside"):
+                warnings.append(
+                    "Paved green-space paths are allowed. Whole-trip green and street bounds are hard limits; loops are searched first."
+                )
+            if char["activity"] == "bike":
+                if not totals[3]:
+                    blockers.append("No bicycle-routable network segments")
+                warnings.append(
+                    "Bicycle access and park rules need route-level evidence before approval; candidate search can run."
+                )
+            elif not totals[2]:
+                blockers.append("No walking-routable network segments")
             cells.append(
                 {
                     "start_id": start["id"],
                     "character_id": key,
                     "status": "blocked" if blockers else "candidate_search_possible",
                     "blockers": blockers,
+                    "warnings": warnings,
                     "duration_minutes": char["duration_minutes"],
                     "rules": char["rules"],
                     "note": "Feasibility is not evidence that a matching route exists.",
                 }
             )
     result = {
-        "version": "feasibility-v1",
+        "version": "feasibility-v2",
         "network_hash": territory[0],
         "registry_hash": content_hash(registry),
         "starts_hash": content_hash(starts),
         "reviewed_network_totals": territory[1]["totals"],
         "reviewed_km_by_category": territory[1]["km_by_category"],
         "extract_network_km": {
-            "total": totals[1] / 1000,
-            "foot": totals[2] / 1000,
-            "bike_routable_not_legality_proof": totals[3] / 1000,
-            "complete_profile": totals[4] / 1000,
-            "tagged_sac": totals[5] / 1000,
-            "tagged_bicycle": totals[6] / 1000,
+            "total": float(totals[1] / 1000),
+            "foot": float(totals[2] / 1000),
+            "bike_routable_not_legality_proof": float(totals[3] / 1000),
+            "complete_profile": float(totals[4] / 1000),
+            "tagged_sac": float(totals[5] / 1000),
+            "tagged_bicycle": float(totals[6] / 1000),
         },
         "targets": {
             k: [{n: p[n] for n in ("id", "name", "coordinates", "offset_m")} for p in v]
@@ -78,26 +97,46 @@ def report(conn, registry: dict, starts: dict) -> dict:
         "calibration_required": registry.get("calibration", {}),
         "review_status": "needs_review",
     }
+    if family_context is not None:
+        result["version"] = "feasibility-v3"
+        result["family_context"] = family_context
+    # Exact numeric aggregation above is independent of PostgreSQL's parallel
+    # float summation order. Review metadata never participates in this hash.
     result["content_hash"] = content_hash(result)
+    saved = conn.execute(
+        "SELECT reviewer,reviewed_at FROM catalogue.design_review "
+        "WHERE territory_id='parco_dei_colli' AND kind='feasibility' AND content_hash=%s",
+        (result["content_hash"],),
+    ).fetchone()
+    if saved:
+        result["review_status"] = "approved"
+        result["approval"] = {"reviewer": saved[0], "reviewed_at": saved[1].isoformat()}
     return result
 
 
 def approve(conn, body: dict, decision: dict, kind: str) -> None:
     if kind not in ("feasibility", "calibration"):
         raise ValueError("unknown design review")
-    if (
-        not decision.get("reviewer", "").strip()
-        or decision.get("decision") != "approved"
-        or decision.get("content_hash") != body["content_hash"]
-    ):
+    if not decision.get("reviewer", "").strip():
+        raise ValueError("Enter your reviewer name before approving feasibility")
+    if decision.get("decision") != "approved":
+        raise ValueError("An explicit approved decision is required")
+    if decision.get("content_hash") != body["content_hash"]:
         raise ValueError(
-            "review must approve the exact current report hash with a reviewer"
+            "stale feasibility report: refresh and inspect the current report"
         )
     if kind == "feasibility" and any(
         "Start access awaits review" in c["blockers"] for c in body["cells"]
     ):
         raise ValueError(
             "Complete the pending start-access reviews before freezing feasibility"
+        )
+    if (
+        kind == "feasibility"
+        and body.get("family_context", {}).get("status") == "missing"
+    ):
+        raise ValueError(
+            "Prepare the current countryside context and refresh the feasibility report before approving"
         )
     review_timestamp(decision["reviewed_at"])
     conn.execute(

@@ -19,22 +19,25 @@ Run from the repository root:
 ```
 
 Open **http://127.0.0.1:59336**. The console shows all 48 start/character coverage
-cells, the network feasibility report, and four pending relocation panels.
-The original network approval and eight start approvals are preserved.
+cells, the network feasibility report, and any pending relocation panels.
+The console shows how many start reviews are saved, plus each saved access,
+reviewer, date and note. Once an access is approved its relocation panel disappears;
+the saved decision remains visible in **View saved accesses, reviewers and notes**.
+Original network/start approvals are preserved.
 
-| Pending start ID | Requested relocation | What to check |
+| Relocated start ID | Requested relocation | What to check |
 |---|---|---|
 | monterosso | End of Via Bassani | Choose the intended branch/end and concrete trail access. |
 | sorisole | Chiesa prepositurale | Confirm the proposed street/forecourt access; the church reference is about 45 m away. |
 | torre_boldone | Chiesa minore di San Lorenzo, Redona | Confirm the concrete access near the church; physical municipality is Bergamo. |
 | alzano_lombardo | Chiesa di San Rocco, Ranica | Confirm the concrete access; physical municipality is Ranica. |
 
-For each panel, inspect the markers and source reference, select an access,
+For each pending panel, inspect the markers and source reference, select an access,
 enter your reviewer name and an access note, then choose **Approve selected
 start access**. An orange marker is the proposed network start; the other marker
 is the landmark reference. Approval stores the selected coordinates and exact
 network/proposal hash. It does not change network geometry or publish a route.
-The eight earlier approvals need no repeat review. Suggestions for extra starts
+Approved accesses need no repeat review. Suggestions for extra starts
 remain suggestions.
 
 The reviewed network is kept exactly as approved, including its detached northern
@@ -43,15 +46,36 @@ by `./infra/parco.ps1 serve-review` at
 http://127.0.0.1:58667/network.html. It is an archived review snapshot; its original
 start markers are not replacements for the current relocation panels.
 
-Inspect [characters.yaml](../data/parco_dei_colli/characters.yaml) before freezing
-feasibility. The current defaults implement reviewed revision 3:
+Use **Character presets** to edit the estimated time bands, numeric hard limits,
+preferences, routing costs, search targets and time-model settings. Numbers show
+their units: distance is edited in km and surface/gradient shares in percent.
+Expand **Search settings** or **Time models** for their controls.
+
+Choose **Preview preset changes**, inspect the before/after values, enter your
+reviewer name and a change note, then **Save these preset changes**. A preview
+alone does not save. The saved version/reviewer remain visible after reloading.
+Saving changes invalidates the previous feasibility report; affected existing
+route assessments are withdrawn and queued for reassessment. No route is approved,
+generated or published by this action. Required access/evidence checks remain fixed.
+The underlying file is [characters.yaml](../data/parco_dei_colli/characters.yaml).
+The owner numeric tuning from `admin-4e412821227e` remains in force. The approved
+`family-countryside-v1` revision adds hard countryside requirements to the family
+character; it needs a new exact feasibility review before the pilot.
 
 | Character | Estimated moving time | Principal hard limits |
 |---|---|---|
-| family_1h | 45-75 min at child pace | Independent walkers about 5-8; max 3 km, 100 m ascent, T1, 15% over 50 m; no exposure. |
-| bike_1h | 50-70 min | Unassisted recreational MTB; legal access and park-rule evidence; loop, MTB grade max 1, gradient max 20% over 50 m. |
-| summit_2h | 105-135 min including return | Reaches a mapped peak; T2 maximum; loop or out-and-back. |
-| nature_to_restaurant | 30-60 min outbound | Possible asphalt max 20% outbound; connected venue access within 50 m; T2 and no exposure; independently measured legal return. |
+| family_1h | 45-75 min at child pace | Independent walkers about 5-8; max 4 km, 100 m ascent, T1, 15% over 50 m; no exposure; green space ≥70%; street walking ≤20% and ≤400 m total. |
+| bike_1h | 45-80 min | Unassisted recreational MTB; legal access and park-rule evidence; loop, MTB grade max 1, gradient max 20% over 50 m. |
+| summit_2h | 95-140 min including return | Reaches a mapped peak; T2 maximum; loop or out-and-back. |
+| nature_to_restaurant | 30-60 min outbound | Possible asphalt max 30% outbound; connected venue access within 50 m; T2 and no exposure; independently measured legal return. |
+
+The owner also raised the maximum search attempts per start/character to 500.
+These character settings do not relax an explicit user request such as "no asphalt".
+The earlier feasibility decision and its exact hashes are archived in
+[the owner review export](../data/parco_dei_colli/feasibility-review.oscar-2026-11-08.json).
+It does not approve the new countryside configuration.
+All twelve start accesses are approved; Monterosso uses the selected northeast
+end of Via Bassani. No start or feasibility approval is a route approval.
 
 Walking uses `max(H,V)+min(H,V)/2` per section, with H at 4 km/h and V from
 300 m/h ascent plus 500 m/h descent. Child time multiplies by 1.5. Bicycle base
@@ -65,6 +89,20 @@ Once all starts are reviewed and the parameters are right, approve the exact
 feasibility report in the console. Editing a start or character invalidates this
 report hash. Feasibility describes search inputs and gaps; it does not prove a
 route exists. It can also be exported with `./infra/parco.ps1 feasibility`.
+
+Feasibility statuses are derived from saved settings and data. **Search possible**
+means the generator can try; it is not a matching-route count. Bicycle access/park
+rules are shown as evidence needed before route approval, rather than an automatic
+search blocker. A real missing search prerequisite remains **Blocked**.
+
+Enter your reviewer name before choosing **Approve this exact feasibility report**.
+Success or errors appear beside the button. A saved approval shows the reviewer/date
+after reload, and the button becomes **Feasibility approval saved**. If the report
+became stale, refresh and inspect it again. Changing settings requires a new review.
+
+**Coverage** counts approved routes, separately from start reviews: `0 approved /
+3 target` is expected before generation. Empty cells say **No routes generated yet**.
+After feasibility approval, run the build command below and then review candidates.
 
 ## Build and review candidates
 
@@ -80,11 +118,72 @@ Future characters can reuse the registered facts, predicates, pace models and
 segment aggregates through configuration. A new measurement or routing algorithm
 still needs implementation and review.
 
+The first build retained 194 drafts. The owner rejected all seven family drafts
+that had passed the former measured limits. Their seven rejections and eight
+review events remain saved. **Evidence needed** now excludes rejected assessments;
+choose **family_1h → Rejected** to inspect their notes. The empty pending queue
+does not mean those decisions were lost.
+
+### Countryside family pilot
+
+Run from the repository root:
+
+```powershell
+./infra/parco.ps1 family-context
+./infra/parco.ps1 feasibility
+./infra/parco.ps1 admin
+```
+
+The context command derives a separate immutable measurement release from the
+existing adopted land-cover/forest data and OSM tags. It does not rebuild the
+network or change the approved start points. Large polygons are subdivided for
+measurement. Overlapping green areas are unioned, then measured as disjoint
+intervals along each original line: green, street, other and unknown lengths
+cannot be double-counted. Unknown land context cannot count as proved green.
+
+Green space includes mapped woodland, meadow and DUSAF parks/green areas. Street
+exposure is separate from paving. Roads, sidewalks and conservative 10 m
+same-level roadside corridors count toward street exposure. Independent paved
+park paths are allowed. Service/unclassified ways explicitly closed to motor
+vehicles can count as green paths inside mapped green space; their non-green
+parts still count as street. Corridor classification is not a traffic or safety
+guarantee. Crossings count toward street metres and remain separately identified.
+Context totals cover the original full source extract; candidate routing still
+uses the approved park/access-buffer domain. They do not expand the territory.
+
+After inspecting the new preset and measured context, enter your reviewer name
+and approve the exact updated feasibility report in the console. Then run:
+
+```powershell
+./infra/parco.ps1 family-pilot
+```
+
+This searches **Via Maresana, Sorisole, Valtesse and Valverde** for `family_1h`
+only, with up to two promising candidates per start and a small separate diagnostic
+queue. It preserves other routes and review history. The existing attempt budget
+bounds the search; green anchors and estimated child time guide it. Qualifying
+loops are preferred. An out-and-back requires a reached, named mapped highlight
+and is offered only after no qualifying loop was found in that bounded search.
+No result is preferable to a street-heavy substitute. Family search results in
+**Coverage** report attempts, limiting rules and no-match outcomes for the current
+preset. Full catalogue expansion waits for owner acceptance of pilot quality.
+
+Select **family_1h → Evidence needed** for promising new candidates after the pilot.
+Their green-space lower bound, possible street metres/share and route shape are
+shown above the selected character's assessment. Other character assessments are
+collapsed separately. Maps show derived green/street sections; rule clicks
+highlight the relevant source segments and profile intervals. Earlier versions
+are labelled when their assessments use an older preset, and cannot be approved.
+`0 approved / 3 target` remains correct until genuine route/character approval.
+
 In the console, choose a coverage cell or the start/character/queue selectors.
 Expand a character assessment to inspect every threshold, actual value, margin,
 unit, verdict and evidence source. A rule click highlights its segments and
 profile intervals. Restaurant cards have separate primary, return and whole-trip
-views. Only one candidate map loads at a time; lists are paginated in groups of 20.
+views. Only one candidate map loads at a time; lists fetch groups of 20 from the server.
+**Load next 20 candidates** appends the next page. Filtering happens before full
+geometry/evidence is loaded. The local `/api/candidates` endpoint accepts
+`offset` and `limit` (1-20) and returns `has_more` and `next_offset`.
 
 Approval is for one exact route version and one character assessment. Every hard
 rule must pass; a failed or unknown rule disables approval and is checked again
@@ -93,6 +192,11 @@ A route keeps its original creation character while other characters require
 separate approval. Unchanged rebuilds keep IDs, versions and approvals. Changed
 facts, evidence, geometry or rules return the affected versions to review; an old
 review cannot restore a superseded version.
+A rejection remains effective for the same itinerary and character across
+configuration/scoring revisions. Its original reviewer, date and note remain in
+the review history; changed scoring does not silently resubmit it. **Export
+decisions from this tab** downloads only decisions made in the current tab and
+is disabled when there are none. Saved database notes are still shown after reload.
 
 For missing segment evidence, use **Add segment attestation**, selecting covered
 segment hashes, evidence basis, the claim JSON and a note. Known restrictions
@@ -214,6 +318,11 @@ real query execution, PostGIS hydration and cards without paid calls using:
 ```powershell
 uv run python -m scripts.check_catalogue_eval_runtime --runtime PATH_TO_RUNTIME_JSON
 ```
+
+The fictional benchmark uses the frozen
+`backend/fixtures/catalogue-registry.synthetic.yaml`, independently of territorial
+preset edits. Its checksum is included in each frozen evaluation manifest. Real
+serving continues to use the registry of its approved release.
 
 This is scripted-author integration evidence, not LLM accuracy. Remove only its
 owned services with `prepare_catalogue_eval.py --cleanup PATH_TO_RUNTIME_JSON`

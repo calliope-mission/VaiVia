@@ -314,7 +314,14 @@ def nature_score(
     parts = {
         "landscape": (
             weights["landscape"]
-            * min(1, facts.get("forest_share", 0) + facts.get("meadow_share", 0))
+            * min(
+                1,
+                (
+                    (facts.get("nature_share_lower") or 0)
+                    if character.get("countryside")
+                    else facts.get("forest_share", 0) + facts.get("meadow_share", 0)
+                ),
+            )
         ),
         "unpaved": weights["unpaved"] * max(0, 1 - facts["paved_upper_share"]),
         "viewpoint": weights["viewpoint"] * ("viewpoint" in features),
@@ -323,7 +330,12 @@ def nature_score(
             * sum(p in features for p in preferred)
             / max(1, len(preferred))
         ),
-        "road_penalty": -weights["road_penalty"] * facts.get("road_share", 0),
+        "road_penalty": -weights["road_penalty"]
+        * (
+            (facts.get("street_share_upper") or 0)
+            if character.get("countryside")
+            else facts.get("road_share", 0)
+        ),
         "asphalt_penalty": -weights["asphalt_penalty"] * facts["asphalt_upper_share"],
     }
     target = character.get("preference_targets", {}).get("asphalt_share_max")

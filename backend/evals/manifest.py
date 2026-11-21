@@ -42,6 +42,7 @@ def source_hashes() -> dict[str, str]:
     paths.extend((ROOT / "docs/parco-dei-colli").glob("*.md"))
     paths += [
         ROOT / "data/parco_dei_colli/characters.yaml",
+        ROOT / "backend/fixtures/catalogue-registry.synthetic.yaml",
         ROOT / PREREG,
         ROOT / "docs/parco-dei-colli/fixture.json",
         ROOT / "docs/parco-dei-colli/gold_cases.json",

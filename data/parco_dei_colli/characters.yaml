@@ -8,7 +8,7 @@ defaults:
   explicit_no_asphalt_max_share: 0.2
   buffer_m: 2000
   maximum_snap_m: 30
-  maximum_attempts: 400
+  maximum_attempts: 500
   bearings: 16
   duration_targets: 5
 time_models:
@@ -80,7 +80,7 @@ characters:
       - out_and_back
     - field: distance_m
       op: max
-      value: 3000
+      value: 4000
     - field: ascent_m
       op: max
       value: 100
@@ -93,6 +93,21 @@ characters:
     - field: rolling_50m_gradient_max
       op: max
       value: 0.15
+    - field: nature_share_lower
+      op: min
+      value: 0.7
+    - field: street_share_upper
+      op: max
+      value: 0.2
+    - field: street_length_upper_m
+      op: max
+      value: 400
+    - field: street_access_only
+      op: equals
+      value: true
+    - field: out_and_back_highlight_verified
+      op: equals
+      value: true
     prefer:
     - playground
     - drinking_water
@@ -104,17 +119,25 @@ characters:
     party: kids
     routing_costs:
       road_multiplier: 2
-      asphalt_multiplier: 1.2
+      asphalt_multiplier: 1
     party_age_years:
     - 5
     - 8
+    countryside:
+      version: family-countryside-v1
+      street_buffer_m: 10
+      search: green-anchors-loop-first-v1
+      out_and_back_requires_highlight: true
+    scoring:
+      unpaved: 0
+      asphalt_penalty: 0
   bike_1h:
     description: A 1-hour bike ride
     activity: bike
     time_model: bike
     duration_minutes:
-    - 50
-    - 70
+    - 45
+    - 80
     duration_basis: whole_outing
     rules:
     - field: shape
@@ -145,8 +168,8 @@ characters:
     activity: walk
     time_model: adult_walk
     duration_minutes:
-    - 105
-    - 135
+    - 95
+    - 140
     duration_basis: round_trip
     rules:
     - field: shape
@@ -185,7 +208,7 @@ characters:
       value: one_way
     - field: asphalt_upper_share
       op: max
-      value: 0.2
+      value: 0.3
     - field: venue_access_distance_m
       op: max
       value: 50
@@ -252,7 +275,7 @@ segment_aggregates:
       horrible: 5
       very_horrible: 6
       impassable: 7
-preset_version: reviewed-v3-2026-11-07
+preset_version: family-countryside-v1
 time_model_version: sections-bicycle-bounds-v1
 elevation_method_version: native-profile-exact-windows-v2-calibration-required
 calibration:

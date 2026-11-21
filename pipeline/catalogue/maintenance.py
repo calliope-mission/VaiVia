@@ -8,6 +8,7 @@ from catalogue.store import latest, persist
 
 
 def reassess(conn, route_id: str, version: int, registry: dict) -> dict:
+    conn.execute("SET LOCAL plan_cache_mode='force_custom_plan'")
     rows = [r for r in latest(conn) if r["route_id"] == route_id]
     if not rows or rows[0]["version"] != version:
         raise ValueError("stale route version; reload the review page")
@@ -57,8 +58,9 @@ def rebuild_candidate(conn, row: dict, registry: dict, sequence=None) -> dict:
                 "peak"
                 if destination["kind"] == "peak"
                 else (
-                    "family"
-                    if destination["kind"] in ("playground", "drinking_water")
+                    "family_highlights"
+                    if destination["kind"]
+                    in ("playground", "drinking_water", "viewpoint")
                     else "venue"
                 )
             ),

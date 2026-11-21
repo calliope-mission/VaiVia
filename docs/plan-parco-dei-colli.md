@@ -1,7 +1,7 @@
 ---
 status: active
 step: product
-next: Implement the approved reviewed-contract integration, isolated database fixture parity and shared evaluation foundation; preserve real-generation review gates.
+next: Validate the countryside revision and present the measured feasibility report for owner review before the four-start family pilot.
 ---
 
 # Parco dei Colli di Bergamo — approved plan
@@ -171,8 +171,8 @@ owner reviews route versions before release. Software fixtures do not bypass gat
 - [ ] Live model/7-case containment checks with a valid local key.
 - [x] Owner network approval and eight start approvals received; retain the entire network.
 - [x] Character/admin proposal, standalone ontology prompt and two ReAct design proposals prepared.
-- [ ] Resolve/review four relocated starts, preserve eight approvals and import the reviewed decision.
-- [ ] Freeze character parameters and implement expanded admin candidate/rule review after design review.
+- [x] Resolve/review four relocated starts, preserve eight approvals and import the reviewed decision.
+- [x] Freeze character parameters and implement expanded admin candidate/rule review after design review.
 - [ ] Real catalogue generation, compatibility assessments and owner route-version review.
 - [ ] Ontology workshop and independent ReAct design reviews before graph/agent changes.
 
@@ -330,7 +330,7 @@ Implementation milestones (software completed; release and experiment gates belo
 - [x] Shared SearchSpec and execution plan, baseline adapter, B fragments and C IR/fit-view experiment.
 - [x] A's pinned-parser canonical AST guard, disposable serving isolation and adversarial checks on fictional snapshots.
 - [x] Shared S0–S6 runners, scoring/ADR tooling, full local checks and browser acceptance.
-- [ ] Owner approval of the four replacement accesses and current feasibility report.
+- [x] Owner approval of the four replacement accesses and current feasibility report.
 - [ ] Territorial evidence, measured calibration and exact route/character approvals.
 - [ ] Independent evaluation oracle, live English/conversation/load runs and an owner decision on the query-builder experiments.
 
@@ -346,3 +346,146 @@ The cached graph image is Neo4j Community 5.26.29. Human start replacement,
 segment evidence/proxy validation, measured-outing calibration and route-version
 approval remain genuine publication gates. No fixture approval can bypass them.
 Live runs require explicit live mode, a spending limit and valid credentials.
+
+
+## Local admin review fixes — 2026-11-08
+
+All twelve owner start decisions are now present in the isolated PostGIS store
+and local reviewed YAML, including the four replacement access notes. The real
+network is unchanged. These are start approvals, separate from route approvals.
+
+- [x] Reproduce the feasibility submission failure: parallel floating-point SUMs changed the report hash between reads.
+- [x] Use exact numeric network sums and deterministic character ordering; expose persisted report approval without changing its content hash.
+- [x] Separate candidate-search prerequisites from route-level bicycle evidence; hard legality and park-rule checks remain required for approval.
+- [x] Add validated preset editing, unit labels, change previews, exact-version saves, operator history and reassessment of affected routes.
+- [x] Show saved start decisions, inline submission errors and explicit empty route coverage.
+- [x] Verify 450 pipeline/shared tests (one optional skip), five non-writing browser cases and the real disposable PostGIS HTTP save/reassessment/approval path.
+
+The local console is restarted with the fix; existing tabs must reload for the
+new review token and controls. The owner's CLAUDE.md and reviewed start YAML are
+preserved. No territorial route or feasibility approval was invented by tests.
+The operating guide explains the preset/save/feasibility/build sequence.
+
+
+## Owner parameter and feasibility approval — 2026-11-08
+
+Oscar Arroyo Vega saved revision `admin-4e412821227e` and approved the matching
+feasibility report at `2026-11-08T14:34:20.277+00:00`. All twelve starts are
+approved, including the northeast Via Bassani access selected for Monterosso.
+The approved network remains unchanged. The genuine database decision is exported
+in `data/parco_dei_colli/feasibility-review.oscar-2026-11-08.json`.
+
+Owner tuning: family maximum distance 4,000 m; bike 45-80 estimated minutes;
+summit 95-140 estimated minutes; restaurant possible-asphalt cap 30% outbound;
+maximum attempts 500. Time models and required evidence/access protections are
+unchanged. Explicit user constraints continue to apply independently.
+
+- [x] Freeze the genuine reviewed starts, character configuration and feasibility hashes.
+- [x] Correct a real-data surface precision failure using original measured lengths, without cap margins or normalization of rounded card shares.
+- [x] Verify 453 pipeline/shared tests (one optional skip); compare original and cached directional routing costs and core crossing order on the actual isolated network.
+- [x] Complete the first territorial candidate build and inspect the stored review queues.
+- [ ] Owner evidence, measured calibration and exact route/character decisions before publication.
+
+The offline build uses four searches in parallel over one exported PostgreSQL
+snapshot, stages measured proposals locally and applies the existing deterministic
+selection/persistence path. It checks that the reviewed input files and database
+evidence/catalogue state have not changed before committing. All retained routes
+enter review; this operation creates no route approval, graph release or deployment.
+
+
+## First territorial candidate review set — 2026-11-08
+
+Run `parco-build-1d231ba83aeb` completed all 48 start/character searches and
+considered 5,581 proposals (including repeated geometries). The frozen owner
+inputs still matched before persistence. PostGIS contains 194 version-1 routes,
+all `needs_review`, with 776 current character assessments. Stored content and
+assessment hashes were independently recomputed; all geometries are valid.
+The exact owner feasibility approval remains current.
+
+| Creation character | Retained review candidates |
+|---|---:|
+| family_1h | 54 |
+| bike_1h | 48 |
+| summit_2h | 44 |
+| nature_to_restaurant | 48 |
+
+Seven candidates pass measured creation-character limits but need evidence:
+Via Maresana 2, Sorisole 2, Valtesse 2 and Valverde 1, all `family_1h`. The other
+187 have measured hard failures and remain inspection/tuning candidates. No
+character assessment is fully compatible or approved. Common failures include
+estimated duration, gradient and park/access-buffer traversal; missing evidence
+includes difficulty, exposure, access and restaurant return legality. These are
+review findings, not permission to weaken limits or attest unknown facts.
+
+The console now filters and paginates in PostGIS before loading geometry and
+rule bodies. Coverage uses compact current-assessment counts. On this actual
+review set, first browser load fell from 63.4 to 5.25 seconds; coverage took about
+0.1 seconds and the filtered two-route Via Maresana queue about 0.2 seconds.
+Browser checks confirmed page appending, maps after rendering, profiles,
+attribution, saved owner approval and disabled approval for unresolved rules.
+
+Validation: 456 pipeline/shared tests passed with one optional skip, six
+non-writing browser cases passed, and owned disposable PostGIS checks verified
+pagination/filtering/counts plus preset saves, reassessment, unchanged approvals,
+stale-review rejection and publication gates. The real catalogue was read-only
+during these checks. No route was approved and no release was published.
+The 48 generation searches are not 48 live English-query acceptance tests;
+question coverage and latency still require a genuinely approved serving release.
+
+
+## Approved countryside family revision — 2026-11-08
+
+The owner rejected all seven family candidates (eight saved review events).
+Approved revision: paved park paths are allowed; whole-outing green share at least
+70%; street walking at most both 20% and 400 m; street walking is short access,
+with crossings identified separately; loops first, out-and-back only after no
+qualifying loop was found and with a mapped worthwhile highlight. Keep the
+existing child time, ascent, distance, difficulty, exposure and gradient limits.
+
+- [x] Add a versioned, provenance-bearing countryside context without changing approved network geometry or starts.
+- [x] Measure green unions and street exposure independently of paving; unknown context cannot prove compliance.
+- [x] Add the approved family hard rules and deterministic green-anchor/loop-first search within the existing attempt budget.
+- [x] Preserve rejection history across versions and hide rejected routes from pending evidence queues.
+- [x] Show the selected character first and concise countryside metrics in the console.
+- [x] Validate unit, disposable PostGIS and browser scenarios; prepare the updated feasibility report.
+- [ ] Owner reviews the new feasibility report before the family-only pilot at Via Maresana, Sorisole, Valtesse and Valverde (up to two promising candidates per start).
+- [ ] Owner accepts pilot quality before expansion. No automatic route approval or publication.
+
+Implementation notes: new context tables are additive in migration 0019. Adopted
+DUSAF woodland/meadow/parks and forest polygons are subdivided and unioned, then
+projected into disjoint source-line intervals; actual-data validation identified
+floating overlay subtraction as unsuitable for these length budgets. Street
+corridors use a conservative same-level 10 m buffer, with explicit motor-vehicle
+prohibition respected for service/unclassified park ways. Old prototypes remain
+immutable but do not match the current measurement definition. All seven rejected
+routes are regression negatives. The real network/start/review snapshot is checked
+before and after context preparation. No pilot generation runs before the new
+exact feasibility approval; no approval is manufactured from plan acceptance.
+
+
+Validation for this revision: 310 pipeline, 162 shared (one optional skip), 532
+backend and 128 frontend unit tests pass; lint, type checking and the production
+frontend build pass. Eight synthetic admin browser scenarios and a read-only
+browser check against the actual catalogue pass. Owned disposable PostGIS checks
+exercise countryside classification, loop/fallback routing, review persistence
+and publication gates without creating real approvals. All seven owner-rejected
+routes fail the new family rules when remeasured against the current context.
+The reviewed ontology documents, fixture, gold cases and reference evaluator are
+unchanged. The query-builder synthetic benchmark now pins its own preset registry,
+separate from territorial tuning, and includes that file in frozen source hashes.
+
+Prepared context: `context-4a98482d2b87c597a169b20c`, 38,866 original segments;
+559.844 km of proved green context, 1,589.710 km of known street context and
+3.311 km unknown, over the complete 2,405.851 km source extract. These are context
+measurement totals, not park-only route coverage or an expanded routing area.
+The park/buffer domain and all twelve approved starts remain unchanged.
+
+The new feasibility hash is
+`cc6d46949dbe1782996d8dd33a869b87cd570ae2b0178e35c0480c6c4a764530`.
+It is `needs_review`; the earlier owner approval does not apply. The real database
+still contains 194 draft route versions, seven family rejections and eight human
+review events, with zero approved routes/assessments. The pending family evidence
+queue is empty because its seven former candidates were rejected. Next: owner
+reviews the updated report at the existing local console, then the gated
+four-start pilot can run. No real pilot, release, deployment or main-branch change
+was performed for this revision.
